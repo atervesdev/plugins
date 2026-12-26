@@ -1,0 +1,18 @@
+{
+  "id": "aterves.waifu2x",
+  "name": "Waifu2x Enlarge",
+  "jpName": "AI高解像度化",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/waifu2x",
+  "description": "AI image enlargement (2x-32x) and neural denoising to lossless PNG powered by waifu2x-ncnn-vulkan.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "sparkles",
+  "category": "editors",
+  "starter": false,
+  "permissions": ["process:waifu2x"]
+}

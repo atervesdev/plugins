@@ -1,0 +1,18 @@
+{
+  "id": "aterves.expenses",
+  "name": "Expense Ledger",
+  "jpName": "出納帳",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/expenses",
+  "description": "Studio & personal expense/income ledger with custom wallets, transfers, live multi-currency FX, monthly budgets, charts, receipt linking, and CSV import/export.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "wallet",
+  "category": "studio",
+  "starter": true,
+  "permissions": ["storage:sqlite", "storage:kv", "dialogs:file-io"]
+}

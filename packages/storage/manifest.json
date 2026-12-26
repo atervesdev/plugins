@@ -1,0 +1,18 @@
+{
+  "id": "aterves.storage",
+  "name": "Storage & Duplicates",
+  "jpName": "容量解析・重複検出",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/storage",
+  "description": "Workspace disk usage treemap, category breakdown, largest file finder, and exact SHA-256 duplicate detector with safe Ashtray cleanup.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "hard-drive",
+  "category": "workspace",
+  "starter": false,
+  "permissions": ["fs:workspace-scan"]
+}

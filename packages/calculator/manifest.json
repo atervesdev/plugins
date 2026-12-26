@@ -1,0 +1,18 @@
+{
+  "id": "aterves.calculator",
+  "name": "Calculator",
+  "jpName": "電卓",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/calculator",
+  "description": "Dual-mode studio calculator: floating Alt+C quick window plus multi-line scratchpad, scientific mode, 2D grapher, programmer bitwise grid, and unit/media converters.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "calculator",
+  "category": "studio",
+  "starter": true,
+  "permissions": ["storage:kv"]
+}

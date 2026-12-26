@@ -1,0 +1,13 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+
+# Never commit signing private keys
+*.pem
+.aterves-release/

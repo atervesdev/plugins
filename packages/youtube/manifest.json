@@ -1,0 +1,24 @@
+{
+  "id": "aterves.youtube",
+  "name": "YouTube Embeds",
+  "jpName": "YouTube 埋込",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/youtube",
+  "description": "Embed YouTube reference videos per workspace, organize into drag-and-drop playlist folders, annotate notes, and download MP4/MP3 via yt-dlp.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "play-square",
+  "category": "studio",
+  "starter": false,
+  "permissions": [
+    "storage:sqlite",
+    "storage:kv",
+    "net:fetch",
+    "process:yt-dlp",
+    "shell:open-external"
+  ]
+}

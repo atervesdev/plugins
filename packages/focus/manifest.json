@@ -1,0 +1,18 @@
+{
+  "id": "aterves.focus",
+  "name": "Focus Timer",
+  "jpName": "集中",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/focus",
+  "description": "Dual-mode Pomodoro & stopwatch focus timer with floating Alt+P mini-timer, StatusBar live pill, zen chime, and isolated SQLite session log.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "timer",
+  "category": "studio",
+  "starter": true,
+  "permissions": ["storage:sqlite", "storage:kv"]
+}

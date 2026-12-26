@@ -1,0 +1,18 @@
+{
+  "id": "aterves.tasks",
+  "name": "Tasks / Kanban",
+  "jpName": "課題",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/tasks",
+  "description": "Per-workspace Kanban board and task list with TODO.md bidirectional sync, Home Today widget, Global Search, and AI task tools.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "check-square",
+  "category": "studio",
+  "starter": true,
+  "permissions": ["storage:sqlite", "fs:workspace-read", "fs:workspace-write"]
+}

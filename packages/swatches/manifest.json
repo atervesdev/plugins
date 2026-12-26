@@ -1,0 +1,18 @@
+{
+  "id": "aterves.swatches",
+  "name": "Swatch Vault",
+  "jpName": "色彩",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/swatches",
+  "description": "Save extracted color palettes per workspace, inspect HEX/RGB/OKLCH, check WCAG contrast, export CSS/Tailwind tokens, and drop onto Moodboard.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "palette",
+  "category": "studio",
+  "starter": false,
+  "permissions": ["storage:sqlite"]
+}

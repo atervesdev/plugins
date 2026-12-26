@@ -1,0 +1,22 @@
+{
+  "id": "aterves.package-runner",
+  "name": "Package Runner",
+  "jpName": "実行・パッケージ",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/package-runner",
+  "description": "Auto-detects Bun, pnpm, Yarn, and npm projects, lists runnable package.json scripts in the bottom drawer, and alerts when node_modules is missing.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "package",
+  "category": "workspace",
+  "starter": true,
+  "permissions": [
+    "process:pkg-managers",
+    "fs:workspace-read",
+    "shell:terminal"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "aterves.media",
+  "name": "FFmpeg Media Studio",
+  "jpName": "映像圧縮・変換",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/media",
+  "description": "FFmpeg-powered Media & Image Studio for target-size video compression, audio extraction, batch image conversion (WebP/JPEG/PNG/AVIF), and raw CLI transcoding.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "film",
+  "category": "editors",
+  "starter": true,
+  "permissions": ["process:ffmpeg"]
+}

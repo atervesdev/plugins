@@ -1,0 +1,18 @@
+{
+  "id": "aterves.compare",
+  "name": "Compare / Diff",
+  "jpName": "差分比較",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/compare",
+  "description": "Side-by-side text/code diff and interactive before/after image comparison with drag slider, onion-skin blend, and patch export.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "git-compare",
+  "category": "editors",
+  "starter": false,
+  "permissions": ["fs:workspace-read"]
+}

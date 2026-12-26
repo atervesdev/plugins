@@ -1,0 +1,32 @@
+{
+  "name": "@aterves/plugins",
+  "private": true,
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Official plugin monorepo & signed registry for Aterves (github.com/atervesdev/plugins)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "registry:keygen": "node scripts/keygen.mjs",
+    "build:plugins": "node scripts/build-plugins.mjs",
+    "build:registry": "node scripts/build-registry.mjs",
+    "build:all": "bun run build:plugins && bun run build:registry",
+    "dev:registry": "node scripts/dev-registry.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "lucide-react": "^0.511.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "esbuild": "^0.25.0",
+    "jszip": "^3.10.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.0"
+  }
+}

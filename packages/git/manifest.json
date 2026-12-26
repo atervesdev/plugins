@@ -1,0 +1,23 @@
+{
+  "id": "aterves.git",
+  "name": "Git Integration",
+  "jpName": "版管理",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/git",
+  "description": "Menu-first Git integration with automatic repo detection, Explorer status badges, bottom Source Control drawer, Commit History & diff viewer, Clone URL, .gitignore templates, and Global Git Config.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "git-branch",
+  "category": "workspace",
+  "starter": true,
+  "permissions": [
+    "process:git",
+    "fs:workspace-read",
+    "fs:workspace-write",
+    "workspace:manage"
+  ]
+}

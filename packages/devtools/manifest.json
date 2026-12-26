@@ -1,0 +1,18 @@
+{
+  "id": "aterves.devtools",
+  "name": "Dev Utility Belt",
+  "jpName": "工具",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/devtools",
+  "description": "Offline developer & creator utilities: JSON/YAML formatter & tree, Regex tester, Base64/URL/JWT decoder, UUIDv7/Hash, and Timestamps.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "wrench",
+  "category": "studio",
+  "starter": false,
+  "permissions": ["storage:kv"]
+}

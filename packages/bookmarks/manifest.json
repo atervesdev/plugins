@@ -1,0 +1,23 @@
+{
+  "id": "aterves.bookmarks",
+  "name": "Reference Bookmarks",
+  "jpName": "栞・クリップ",
+  "version": "1.0.0",
+  "apiVersion": 3,
+  "minAppVersion": "0.1.0",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/bookmarks",
+  "description": "Web reference bookmark manager with OpenGraph metadata fetching, Markdown reading snapshots, tagging, notes, and workspace .md export.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "bookmark",
+  "category": "studio",
+  "starter": false,
+  "permissions": [
+    "storage:sqlite",
+    "fs:workspace-write",
+    "net:fetch",
+    "shell:open-external"
+  ]
+}

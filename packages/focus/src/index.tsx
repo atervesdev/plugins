@@ -76,8 +76,8 @@ function HomeFocusWidget({
             </div>
             <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
               {s.running
-                ? `RUNNING · ${formatTimerClock(displaySec)}`
-                : "POMODORO · STOPWATCH"}
+                ? `RUNNING Â· ${formatTimerClock(displaySec)}`
+                : "POMODORO Â· STOPWATCH"}
             </div>
           </div>
         </div>
@@ -104,15 +104,15 @@ function HomeFocusWidget({
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.19",
-  apiVersion: 2,
+  apiVersion: 1,
   order: 19,
   category: "studio",
   name: "Focus Timer",
-  jpName: "集中",
+  jpName: "é›†ä¸­",
   enabled: true,
   tab: {
     title: "Focus Timer",
-    jpTitle: "集中",
+    jpTitle: "é›†ä¸­",
     titleKey: "focusTitle",
     icon: "timer",
     singleton: true,
@@ -120,7 +120,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "workspace",
     label: "Focus Timer",
-    jpLabel: "集中",
+    jpLabel: "é›†ä¸­",
     labelKey: "focusTitle",
     icon: "timer",
     order: 20,
@@ -168,7 +168,7 @@ export default sdk.definePlugin({
       section: "commands",
       label: ctx.t.focusQuickTitle || "Quick Focus Timer",
       subLabel: ctx.t.focusQuickDesc || "Toggle floating Pomodoro & stopwatch timer",
-      keywords: ["focus", "pomodoro", "timer", "stopwatch", "concentration", "集中"],
+      keywords: ["focus", "pomodoro", "timer", "stopwatch", "concentration", "é›†ä¸­"],
       shortcut: "alt+p",
       icon: "timer",
       run: () => openFloatingFocus(),
@@ -177,8 +177,8 @@ export default sdk.definePlugin({
       id: "open-focus",
       section: "navigation",
       label: ctx.t.focusTitle || "Focus Studio",
-      subLabel: ctx.bilingual ? "集中" : undefined,
-      keywords: ["focus", "pomodoro", "timer", "sessions", "goal", "集中"],
+      subLabel: ctx.bilingual ? "é›†ä¸­" : undefined,
+      keywords: ["focus", "pomodoro", "timer", "sessions", "goal", "é›†ä¸­"],
       shortcut: "Alt+Shift+P",
       icon: "timer",
       run: () => ctx.openPluginTab(PLUGIN_ID),

@@ -586,7 +586,7 @@ export interface SectionLabelProps {
 }
 
 export interface AtervesHostSdk {
-  apiVersion: 3;
+  apiVersion: 1;
   React: typeof React;
   ReactDOM: typeof ReactDOM;
   jsxRuntime: {

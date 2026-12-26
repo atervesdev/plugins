@@ -7,9 +7,9 @@ const sdk = getAtervesSdk();
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.BOOKMARKS",
-  apiVersion: 3,
+  apiVersion: 1,
   name: "Reference Bookmarks",
-  jpName: "栞・クリップ",
+  jpName: "æ žãƒ»ã‚¯ãƒªãƒƒãƒ—",
   version: "1.0.0",
   author: "Aterves",
   category: "studio",
@@ -18,7 +18,7 @@ export default sdk.definePlugin({
 
   tab: {
     title: "Bookmarks",
-    jpTitle: "栞・クリップ",
+    jpTitle: "æ žãƒ»ã‚¯ãƒªãƒƒãƒ—",
     icon: "bookmark",
     singleton: true,
   },
@@ -26,7 +26,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "tools",
     label: "Bookmarks",
-    jpLabel: "栞・クリップ",
+    jpLabel: "æ žãƒ»ã‚¯ãƒªãƒƒãƒ—",
     icon: "bookmark",
     order: 75,
   },
@@ -43,7 +43,7 @@ export default sdk.definePlugin({
     {
       id: "open",
       label: "Open Reference Bookmarks & Clippings",
-      keywords: ["bookmarks", "clip", "web", "links", "references", "markdown", "栞"],
+      keywords: ["bookmarks", "clip", "web", "links", "references", "markdown", "æ ž"],
       badge: "CLIP",
       run: () => ctx.openPluginTab(PLUGIN_ID),
     },

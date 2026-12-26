@@ -4,7 +4,7 @@ Independently versioned, Ed25519-signed plugins for [Aterves](https://github.com
 
 ## Included Official Plugins (14 Total)
 
-### Tier 1 — Pure Studio & Productivity (`apiVersion: 2`)
+### Tier 1 — Pure Studio & Productivity (`apiVersion: 1`)
 
 | Plugin ID | Name | Version | Starter | Permissions |
 | :--- | :--- | :--- | :---: | :--- |
@@ -16,7 +16,7 @@ Independently versioned, Ed25519-signed plugins for [Aterves](https://github.com
 | `aterves.swatches` | Swatch Vault | `1.0.0` | No | `storage:sqlite` |
 | `aterves.tasks` | Tasks / Kanban | `1.0.0` | Yes | `storage:sqlite`, `fs:workspace-read`, `fs:workspace-write` |
 
-### Tier 2 — Workspace, Media & Developer Integrations (`apiVersion: 3`)
+### Tier 2 — Workspace, Media & Developer Integrations (`apiVersion: 1`)
 
 | Plugin ID | Name | Version | Starter | Permissions |
 | :--- | :--- | :--- | :---: | :--- |
@@ -34,7 +34,7 @@ Independently versioned, Ed25519-signed plugins for [Aterves](https://github.com
 # 1. Install toolchain dependencies
 bun install
 
-# 2. Typecheck all 14 plugins & SDK v3 types
+# 2. Typecheck all 14 plugins & SDK v1 types
 bun run typecheck
 
 # 3. Generate Ed25519 signing keypair once (writes plugins-public.key + ../aterves/src-tauri/plugins-public.key)

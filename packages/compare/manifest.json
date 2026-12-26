@@ -1,10 +1,10 @@
 {
   "id": "aterves.compare",
   "name": "Compare / Diff",
-  "jpName": "差分比較",
+  "jpName": "å·®åˆ†æ¯”è¼ƒ",
   "version": "1.0.0",
-  "apiVersion": 2,
-  "minAppVersion": "0.1.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.1.0-alpha.1",
   "author": "Aterves",
   "license": "Apache-2.0",
   "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/compare",

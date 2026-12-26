@@ -35,15 +35,15 @@ function CalculatorTitleBarButton({ title }: { title: string }) {
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.16",
-  apiVersion: 2,
+  apiVersion: 1,
   order: 16,
   category: "studio",
   name: "Calculator",
-  jpName: "電卓",
+  jpName: "é›»å“",
   enabled: true,
   tab: {
     title: "Calculator",
-    jpTitle: "電卓",
+    jpTitle: "é›»å“",
     titleKey: "calcTitle",
     icon: "calculator",
     singleton: true,
@@ -51,7 +51,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "tools",
     label: "Calculator",
-    jpLabel: "電卓",
+    jpLabel: "é›»å“",
     labelKey: "calcTitle",
     icon: "calculator",
     order: 10,
@@ -86,7 +86,7 @@ export default sdk.definePlugin({
       section: "commands",
       label: ctx.t.calcQuickTitle || "Quick Calculator",
       subLabel: ctx.t.calcQuickDesc || "Toggle floating quick calculator",
-      keywords: ["calc", "calculator", "math", "float", "電卓", "計算"],
+      keywords: ["calc", "calculator", "math", "float", "é›»å“", "è¨ˆç®—"],
       shortcut: "alt+c",
       icon: "calculator",
       run: () => openFloatingCalculator(),
@@ -95,8 +95,8 @@ export default sdk.definePlugin({
       id: "open-calculator",
       section: "navigation",
       label: ctx.t.calcTitle || "Calculator",
-      subLabel: ctx.bilingual ? "電卓" : undefined,
-      keywords: ["calculator", "scratchpad", "scientific", "graph", "converter", "hex", "電卓"],
+      subLabel: ctx.bilingual ? "é›»å“" : undefined,
+      keywords: ["calculator", "scratchpad", "scientific", "graph", "converter", "hex", "é›»å“"],
       shortcut: "Alt+Shift+C",
       icon: "calculator",
       run: () => ctx.openPluginTab(PLUGIN_ID),
@@ -125,7 +125,7 @@ export default sdk.definePlugin({
                   Quick Calculator
                 </div>
                 <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
-                  QUICK WINDOW · MATH
+                  QUICK WINDOW Â· MATH
                 </div>
               </div>
             </div>

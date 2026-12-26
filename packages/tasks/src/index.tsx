@@ -56,8 +56,8 @@ function HomeTasksWidget({
           </div>
           <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
             {tasks.length > 0
-              ? tasks.map((tk) => tk.title).slice(0, 2).join(" · ")
-              : "KANBAN · TODO.MD SYNC"}
+              ? tasks.map((tk) => tk.title).slice(0, 2).join(" Â· ")
+              : "KANBAN Â· TODO.MD SYNC"}
           </div>
         </div>
       </div>
@@ -74,15 +74,15 @@ function HomeTasksWidget({
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.24",
-  apiVersion: 2,
+  apiVersion: 1,
   name: "Tasks / Kanban",
-  jpName: "課題",
+  jpName: "èª²é¡Œ",
   category: "studio",
   order: 21,
   enabled: true,
   tab: {
     title: "Tasks",
-    jpTitle: "課題",
+    jpTitle: "èª²é¡Œ",
     titleKey: "tasksTitle",
     icon: "check-square",
     singleton: true,
@@ -90,7 +90,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "workspace",
     label: "Tasks",
-    jpLabel: "課題",
+    jpLabel: "èª²é¡Œ",
     labelKey: "tasksTitle",
     icon: "check-square",
     order: 10,
@@ -109,8 +109,8 @@ export default sdk.definePlugin({
       id: "open-tasks",
       section: "navigation",
       label: "Tasks / Kanban",
-      subLabel: ctx.bilingual ? "課題" : undefined,
-      keywords: ["tasks", "kanban", "todo", "board", "checklist", "課題"],
+      subLabel: ctx.bilingual ? "èª²é¡Œ" : undefined,
+      keywords: ["tasks", "kanban", "todo", "board", "checklist", "èª²é¡Œ"],
       icon: "check-square",
       run: () => ctx.openPluginTab(PLUGIN_ID),
     },
@@ -218,7 +218,7 @@ export default sdk.definePlugin({
           pluginId: PLUGIN_ID,
           kindLabel: "Tasks",
           title: t.title,
-          subtitle: `${t.status.toUpperCase()} · ${t.priority.toUpperCase()}${t.dueDate ? ` · due ${t.dueDate}` : ""}`,
+          subtitle: `${t.status.toUpperCase()} Â· ${t.priority.toUpperCase()}${t.dueDate ? ` Â· due ${t.dueDate}` : ""}`,
           snippet: t.description.slice(0, 120),
           score,
           tags: t.tags,

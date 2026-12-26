@@ -7,9 +7,9 @@ const sdk = getAtervesSdk();
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.STORAGE",
-  apiVersion: 3,
+  apiVersion: 1,
   name: "Storage & Duplicates",
-  jpName: "容量解析・重複検出",
+  jpName: "å®¹é‡è§£æžãƒ»é‡è¤‡æ¤œå‡º",
   version: "1.0.0",
   author: "Aterves",
   category: "workspace",
@@ -18,7 +18,7 @@ export default sdk.definePlugin({
 
   tab: {
     title: "Storage",
-    jpTitle: "容量解析",
+    jpTitle: "å®¹é‡è§£æž",
     icon: "hard-drive",
     singleton: true,
   },
@@ -26,7 +26,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "tools",
     label: "Storage",
-    jpLabel: "容量解析",
+    jpLabel: "å®¹é‡è§£æž",
     icon: "hard-drive",
     order: 65,
   },
@@ -53,7 +53,7 @@ export default sdk.definePlugin({
         "sha256",
         "cleanup",
         "space",
-        "容量",
+        "å®¹é‡",
       ],
       badge: "DISK",
       run: () => ctx.openPluginTab(PLUGIN_ID),

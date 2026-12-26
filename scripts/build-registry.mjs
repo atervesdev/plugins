@@ -122,8 +122,8 @@ for (const id of pluginDirs) {
   const archiveBytes = fs.readFileSync(archivePath);
   const size = archiveBytes.length;
   const sha256 = crypto.createHash("sha256").update(archiveBytes).digest("hex").toLowerCase();
-  const minAppVersion = String(manifest.minAppVersion || "0.1.0").trim();
-  const apiVersion = Number(manifest.apiVersion || 2);
+  const minAppVersion = String(manifest.minAppVersion || "0.1.0-alpha.1").trim();
+  const apiVersion = Number(manifest.apiVersion || 1);
 
   const canonicalPkg = [
     "aterves-plugin-v1",

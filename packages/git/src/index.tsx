@@ -122,7 +122,7 @@ function GitStatusPill({
         backgroundColor: open ? "var(--bg-active)" : "transparent",
         color: dirty > 0 ? "var(--ink-primary)" : "var(--ink-secondary)",
       }}
-      title={`Git · ${status.branch || "HEAD"}${
+      title={`Git Â· ${status.branch || "HEAD"}${
         dirty > 0 ? ` (${dirty} uncommitted)` : " (clean)"
       }`}
     >
@@ -133,10 +133,10 @@ function GitStatusPill({
       <span className="max-w-[140px] truncate">{status.branch || "HEAD"}</span>
       {dirty > 0 && <span style={{ color: "var(--accent)" }}>*{dirty}</span>}
       {status.ahead > 0 && (
-        <span style={{ color: "var(--accent)" }}>↑{status.ahead}</span>
+        <span style={{ color: "var(--accent)" }}>â†‘{status.ahead}</span>
       )}
       {status.behind > 0 && (
-        <span style={{ color: "#d97706" }}>↓{status.behind}</span>
+        <span style={{ color: "#d97706" }}>â†“{status.behind}</span>
       )}
     </button>
   );
@@ -177,9 +177,9 @@ function GitDrawerBody({
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.GIT",
-  apiVersion: 3,
+  apiVersion: 1,
   name: "Git Integration",
-  jpName: "版管理",
+  jpName: "ç‰ˆç®¡ç†",
   version: "1.0.0",
   author: "Aterves",
   category: "workspace",
@@ -188,7 +188,7 @@ export default sdk.definePlugin({
 
   tab: {
     title: "Git History",
-    jpTitle: "版管理",
+    jpTitle: "ç‰ˆç®¡ç†",
     titleKey: "gitTitle",
     icon: "git-branch",
     singleton: true,
@@ -249,7 +249,7 @@ export default sdk.definePlugin({
     {
       id: "git-init",
       moduleId: PLUGIN_ID,
-      label: "Git Init…",
+      label: "Git Initâ€¦",
       target: "background",
       secondary: true,
       group: "metadata",
@@ -279,7 +279,7 @@ export default sdk.definePlugin({
         {
           id: "git-commit",
           moduleId: PLUGIN_ID,
-          label: "Commit Changes…",
+          label: "Commit Changesâ€¦",
           target: "background",
           group: "metadata",
         },
@@ -300,28 +300,28 @@ export default sdk.definePlugin({
         {
           id: "git-set-remote",
           moduleId: PLUGIN_ID,
-          label: "Configure Remote…",
+          label: "Configure Remoteâ€¦",
           target: "background",
           group: "metadata",
         },
         {
           id: "git-history",
           moduleId: PLUGIN_ID,
-          label: "Commit History…",
+          label: "Commit Historyâ€¦",
           target: "background",
           group: "metadata",
         },
         {
           id: "git-gitignore-templates",
           moduleId: PLUGIN_ID,
-          label: ".gitignore Templates…",
+          label: ".gitignore Templatesâ€¦",
           target: "background",
           group: "metadata",
         },
         {
           id: "git-global-config",
           moduleId: PLUGIN_ID,
-          label: "Global Git Config…",
+          label: "Global Git Configâ€¦",
           target: "background",
           group: "metadata",
         },
@@ -410,7 +410,7 @@ export default sdk.definePlugin({
     const cmds = [
       {
         id: "clone",
-        label: "Git: Clone Repository from URL…",
+        label: "Git: Clone Repository from URLâ€¦",
         keywords: ["git", "clone", "repo", "github", "url"],
         badge: "GIT",
         run: () =>
@@ -420,7 +420,7 @@ export default sdk.definePlugin({
       },
       {
         id: "global-config",
-        label: "Git: Global Config (user.name, user.email)…",
+        label: "Git: Global Config (user.name, user.email)â€¦",
         keywords: ["git", "config", "email", "name", "branch"],
         badge: "GIT",
         run: () => ctx.openSettings?.("tools", "git"),
@@ -438,7 +438,7 @@ export default sdk.definePlugin({
         },
         {
           id: "commit",
-          label: "Git: Commit Changes…",
+          label: "Git: Commit Changesâ€¦",
           keywords: ["git", "commit", "stage", "save"],
           badge: "GIT",
           run: () => ctx.openModal(GIT_COMMIT_MODAL_ID),
@@ -481,7 +481,7 @@ export default sdk.definePlugin({
         },
         {
           id: "gitignore",
-          label: "Git: .gitignore Templates…",
+          label: "Git: .gitignore Templatesâ€¦",
           keywords: ["git", "gitignore", "ignore", "templates"],
           badge: "GIT",
           run: () => ctx.openModal(GIT_IGNORE_MODAL_ID),
@@ -490,7 +490,7 @@ export default sdk.definePlugin({
     } else if (ctx.activeWorkspace) {
       cmds.push({
         id: "init",
-        label: "Git: Initialize Repository Here…",
+        label: "Git: Initialize Repository Hereâ€¦",
         keywords: ["git", "init", "repository", "new"],
         badge: "GIT",
         run: () => ctx.openModal(GIT_INIT_MODAL_ID),

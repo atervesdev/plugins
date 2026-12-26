@@ -162,8 +162,8 @@ function HomeExpensesWidget({
           </div>
           <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
             {summary && summary.walletCount > 0
-              ? `${summary.totalLiquid} · ${summary.walletCount} WALLET${summary.walletCount === 1 ? "" : "S"}`
-              : "WALLETS · BUDGETS · FX"}
+              ? `${summary.totalLiquid} Â· ${summary.walletCount} WALLET${summary.walletCount === 1 ? "" : "S"}`
+              : "WALLETS Â· BUDGETS Â· FX"}
           </div>
         </div>
       </div>
@@ -180,15 +180,15 @@ function HomeExpensesWidget({
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.20",
-  apiVersion: 2,
+  apiVersion: 1,
   order: 20,
   category: "studio",
   name: "Expense Ledger",
-  jpName: "出納帳",
+  jpName: "å‡ºç´å¸³",
   enabled: true,
   tab: {
     title: "Expense Ledger",
-    jpTitle: "出納帳",
+    jpTitle: "å‡ºç´å¸³",
     titleKey: "expensesTitle",
     icon: "wallet",
     singleton: true,
@@ -196,7 +196,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "workspace",
     label: "Expense Ledger",
-    jpLabel: "出納帳",
+    jpLabel: "å‡ºç´å¸³",
     labelKey: "expensesTitle",
     icon: "wallet",
     order: 30,
@@ -220,8 +220,8 @@ export default sdk.definePlugin({
       id: "open-expenses",
       section: "navigation",
       label: ctx.t.expensesTitle || "Expense Ledger",
-      subLabel: ctx.bilingual ? "出納帳" : undefined,
-      keywords: ["expense", "ledger", "wallet", "budget", "finance", "money", "出納帳"],
+      subLabel: ctx.bilingual ? "å‡ºç´å¸³" : undefined,
+      keywords: ["expense", "ledger", "wallet", "budget", "finance", "money", "å‡ºç´å¸³"],
       shortcut: "Alt+E",
       icon: "wallet",
       run: () => ctx.openPluginTab(PLUGIN_ID),
@@ -259,8 +259,8 @@ export default sdk.definePlugin({
         pluginId: PLUGIN_ID,
         kindLabel: "Ledger",
         title: e.title,
-        subtitle: `${e.date} · ${e.category} · ${formatLedgerMoney(e.amount, e.currency)}`,
-        snippet: [e.vendor, wName, e.note].filter(Boolean).join(" · ").slice(0, 120),
+        subtitle: `${e.date} Â· ${e.category} Â· ${formatLedgerMoney(e.amount, e.currency)}`,
+        snippet: [e.vendor, wName, e.note].filter(Boolean).join(" Â· ").slice(0, 120),
         score,
         tags: e.tags,
       });
@@ -274,7 +274,7 @@ export default sdk.definePlugin({
         pluginId: PLUGIN_ID,
         kindLabel: "Wallet",
         title: w.name,
-        subtitle: `${w.walletType.toUpperCase()} · ${w.currency}`,
+        subtitle: `${w.walletType.toUpperCase()} Â· ${w.currency}`,
         snippet: w.note.slice(0, 120),
         score: w.name.toLowerCase().includes(q) ? 95 : 50,
       });

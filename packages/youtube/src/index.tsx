@@ -82,9 +82,9 @@ bindEvents();
 export default sdk.definePlugin({
   id: PLUGIN_ID,
   code: "PLG.YOUTUBE",
-  apiVersion: 3,
+  apiVersion: 1,
   name: "YouTube Embeds",
-  jpName: "YouTube 埋込",
+  jpName: "YouTube åŸ‹è¾¼",
   version: "1.0.0",
   author: "Aterves",
   category: "studio",
@@ -93,7 +93,7 @@ export default sdk.definePlugin({
 
   tab: {
     title: "YouTube",
-    jpTitle: "YouTube 埋込",
+    jpTitle: "YouTube åŸ‹è¾¼",
     icon: "play-square",
     singleton: true,
   },
@@ -101,7 +101,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "tools",
     label: "YouTube",
-    jpLabel: "YouTube 埋込",
+    jpLabel: "YouTube åŸ‹è¾¼",
     icon: "play-square",
     order: 45,
   },
@@ -130,7 +130,7 @@ export default sdk.definePlugin({
       {
         id: "open",
         label: "Open YouTube Embeds & Playlists",
-        keywords: ["youtube", "video", "embed", "yt-dlp", "download", "playlist", "映"],
+        keywords: ["youtube", "video", "embed", "yt-dlp", "download", "playlist", "æ˜ "],
         badge: "YT",
         run: () => ctx.openPluginTab(PLUGIN_ID),
       },

@@ -147,6 +147,20 @@ export interface ModuleStatusBarDrawer {
   render: (ctx: ModuleRuntimeContext, onClose: () => void) => React.ReactNode;
 }
 
+export interface ModuleInspectorAction {
+  id: string;
+  label: string;
+  labelKey?: string;
+  badge?: string;
+  icon?: string;
+  categories?: FileCategory[];
+  extensions?: string[];
+  accent?: boolean;
+  order?: number;
+  isVisible?: (item: WorkspaceItem, ctx: ModuleRuntimeContext) => boolean;
+  onClick: (item: WorkspaceItem, ctx: ModuleRuntimeContext) => void | Promise<void>;
+}
+
 export interface PluginSettingsSection {
   id: string;
   page: "tools";
@@ -226,6 +240,7 @@ export interface ExplorerBanner {
 }
 
 export interface ModuleRuntimeContext {
+  screen?: "onboarding" | "workspace" | "settings";
   activeWorkspace: WorkspaceEntry | undefined;
   activeWorkspaceId: string;
   activeRelDir: string;
@@ -300,6 +315,7 @@ export interface AtervesPlugin {
     render: (ctx: ModuleRuntimeContext) => React.ReactNode;
   }>;
   statusBarDrawers?: ModuleStatusBarDrawer[];
+  inspectorActions?: ModuleInspectorAction[];
   settingsSections?: PluginSettingsSection[];
   renderPane?: (props: {
     ctx: ModuleRuntimeContext;

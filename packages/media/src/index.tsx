@@ -158,6 +158,47 @@ export default sdk.definePlugin({
     latestCtx = null;
   },
 
+  inspectorActions: [
+    {
+      id: "inspector-ffmpeg-studio",
+      label: "FFmpeg Studio...",
+      labelKey: "ctxOpenFfmpegStudio",
+      badge: "FFMPEG",
+      icon: "film",
+      categories: ["video", "audio"],
+      accent: true,
+      order: 10,
+      onClick: (item, ctx) => {
+        latestCtx = ctx;
+        ctx.openModal(MEDIA_STUDIO_MODAL_ID, { item, items: [item] });
+      },
+    },
+    {
+      id: "inspector-compress-8mb",
+      label: "Compress to 8 MB",
+      labelKey: "ctxCompressTarget8mb",
+      icon: "wrench",
+      categories: ["video", "audio"],
+      order: 20,
+      onClick: (item, ctx) => {
+        latestCtx = ctx;
+        runQuickCompress(item, 8, ctx);
+      },
+    },
+    {
+      id: "inspector-image-studio",
+      label: "Image Studio...",
+      labelKey: "ctxOpenImageStudio",
+      icon: "image",
+      categories: ["image"],
+      order: 10,
+      onClick: (item, ctx) => {
+        latestCtx = ctx;
+        ctx.openModal(IMAGE_STUDIO_MODAL_ID, { item, items: [item] });
+      },
+    },
+  ],
+
   contextActions: [
     {
       id: "cat-media",

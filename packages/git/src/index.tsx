@@ -98,9 +98,11 @@ function getSelectedTargets(
 }
 
 function GitStatusPill({
+  ctx,
   open,
   toggle,
 }: {
+  ctx: ModuleRuntimeContext;
   open: boolean;
   toggle: () => void;
 }) {
@@ -108,7 +110,27 @@ function GitStatusPill({
     subscribeGitStore,
     getGitStoreSnapshot
   );
-  if (!status.isRepo) return null;
+  const supported = Boolean(
+    ctx.activeWorkspace && ctx.screen === "workspace" && status.isRepo
+  );
+
+  if (!supported) {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        className="h-full px-2 flex items-center gap-1.5 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+        style={{
+          backgroundColor: open ? "var(--bg-active)" : "transparent",
+          color: "var(--ink-faint)",
+        }}
+        title="Git · No Git repository here"
+      >
+        <GitBranch className="w-3 h-3 stroke-[1.5] shrink-0 opacity-60" />
+        <span>Git</span>
+      </button>
+    );
+  }
 
   const dirty =
     status.stagedCount + status.modifiedCount + status.untrackedCount;
@@ -154,6 +176,42 @@ function GitDrawerBody({
     subscribeGitStore,
     getGitStoreSnapshot
   );
+  if (!ctx.activeWorkspace || ctx.screen !== "workspace" || !status.isRepo) {
+    return (
+      <div className="flex-1 h-full flex flex-col items-center justify-center px-6 py-8 text-center gap-2.5 select-none">
+        <GitBranch
+          className="w-5 h-5 stroke-[1.35]"
+          style={{ color: "var(--ink-faint)" }}
+        />
+        <div
+          className="text-[12px] font-normal"
+          style={{ color: "var(--ink-primary)" }}
+        >
+          Not a Git repository
+        </div>
+        <p
+          className="text-[11px] font-light max-w-[380px] leading-relaxed"
+          style={{ color: "var(--ink-muted)" }}
+        >
+          No Git repository here — open a folder with a .git directory or
+          initialize one from the context menu.
+        </p>
+        {ctx.activeWorkspace && ctx.screen === "workspace" && (
+          <button
+            type="button"
+            onClick={() => ctx.openModal(GIT_INIT_MODAL_ID)}
+            className="mt-1 h-7 px-3 border rounded-[2px] text-[10.5px] font-light hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            style={{
+              borderColor: "var(--rule-strong)",
+              color: "var(--ink-primary)",
+            }}
+          >
+            Initialize Repository
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <GitStatusPopover
       status={status}
@@ -218,16 +276,17 @@ export default sdk.definePlugin({
       order: 10,
       isVisible: (ctx) => {
         latestCtx = ctx;
-        return Boolean(ctx.activeWorkspace && getGitStoreSnapshot().status.isRepo);
+        return true;
       },
       badge: () => {
         const s = getGitStoreSnapshot().status;
+        if (!s.isRepo) return null;
         const dirty = s.stagedCount + s.modifiedCount + s.untrackedCount;
         return dirty > 0 ? dirty : null;
       },
       renderPill: (ctx, { open, toggle }) => {
         latestCtx = ctx;
-        return <GitStatusPill open={open} toggle={toggle} />;
+        return <GitStatusPill ctx={ctx} open={open} toggle={toggle} />;
       },
       render: (ctx, close) => <GitDrawerBody ctx={ctx} onClose={close} />,
     },

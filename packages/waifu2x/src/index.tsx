@@ -125,6 +125,21 @@ export default sdk.definePlugin({
     latestCtx = null;
   },
 
+  inspectorActions: [
+    {
+      id: "inspector-waifu2x",
+      label: "Enlarge (Waifu2x)...",
+      labelKey: "ctxOpenWaifu2x",
+      icon: "sparkles",
+      categories: ["image"],
+      order: 30,
+      onClick: (item, ctx) => {
+        latestCtx = ctx;
+        ctx.openModal(WAIFU2X_MODAL_ID, [item]);
+      },
+    },
+  ],
+
   contextActions: [
     {
       id: "cat-waifu2x",

@@ -47,9 +47,11 @@ function bindEvents() {
 bindEvents();
 
 function PkgStatusPill({
+  ctx,
   open,
   toggle,
 }: {
+  ctx: ModuleRuntimeContext;
   open: boolean;
   toggle: () => void;
 }) {
@@ -57,7 +59,26 @@ function PkgStatusPill({
     subscribePkgStore,
     getPkgStoreSnapshot
   );
-  if (!status.isProject) return null;
+  const supported = Boolean(
+    ctx.activeWorkspace && ctx.screen === "workspace" && status.isProject
+  );
+  if (!supported) {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        className="h-full px-2 flex items-center gap-1.5 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+        style={{
+          backgroundColor: open ? "var(--bg-active)" : "transparent",
+          color: "var(--ink-faint)",
+        }}
+        title="Scripts · No package.json found here"
+      >
+        <Package className="w-3 h-3 stroke-[1.5] shrink-0 opacity-60" />
+        <span>Scripts</span>
+      </button>
+    );
+  }
 
   const pm = status.packageManager || "npm";
   return (
@@ -103,6 +124,29 @@ function PkgDrawerBody({
     subscribePkgStore,
     getPkgStoreSnapshot
   );
+  if (!ctx.activeWorkspace || ctx.screen !== "workspace" || !status.isProject) {
+    return (
+      <div className="flex-1 h-full flex flex-col items-center justify-center px-6 py-8 text-center gap-2.5 select-none">
+        <Package
+          className="w-5 h-5 stroke-[1.35]"
+          style={{ color: "var(--ink-faint)" }}
+        />
+        <div
+          className="text-[12px] font-normal"
+          style={{ color: "var(--ink-primary)" }}
+        >
+          No supported project detected
+        </div>
+        <p
+          className="text-[11px] font-light max-w-[380px] leading-relaxed"
+          style={{ color: "var(--ink-muted)" }}
+        >
+          No package.json found here — open a JavaScript/TypeScript project
+          folder to view and run scripts.
+        </p>
+      </div>
+    );
+  }
   return (
     <PackageRunnerPopover
       status={status}
@@ -159,14 +203,13 @@ export default sdk.definePlugin({
       id: DRAWER_ID,
       title: "Scripts",
       order: 20,
-      isVisible: (ctx) =>
-        Boolean(ctx.activeWorkspace && getPkgStoreSnapshot().status.isProject),
+      isVisible: () => true,
       badge: () => {
         const st = getPkgStoreSnapshot().status;
         return st.isProject && st.scripts.length > 0 ? st.scripts.length : null;
       },
-      renderPill: (_ctx, { open, toggle }) => (
-        <PkgStatusPill open={open} toggle={toggle} />
+      renderPill: (ctx, { open, toggle }) => (
+        <PkgStatusPill ctx={ctx} open={open} toggle={toggle} />
       ),
       render: (ctx, close) => <PkgDrawerBody ctx={ctx} onClose={close} />,
     },

@@ -225,8 +225,8 @@ export function hydrateCalculator(): void {
 
   if (typeof window === "undefined") return;
   try {
-    const legacy = window.localStorage.getItem(STORAGE_KEY);
-    if (legacy) applyHydrated(legacy);
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored) applyHydrated(stored);
   } catch {
     // Ignore storage read errors
   }

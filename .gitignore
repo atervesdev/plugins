@@ -8,6 +8,14 @@ dist/
 Thumbs.db
 *.tsbuildinfo
 
-# Never commit signing private keys
+# Never commit signing private keys or local env/db/packages
 *.pem
+*-private.key
+*.aterves-plugin
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
 .aterves-release/

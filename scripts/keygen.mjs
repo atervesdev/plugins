@@ -5,7 +5,7 @@
  *
  * - Public key (raw 32 bytes, Base64) -> `plugins/plugins-public.key`
  *   AND synced to `../aterves/src-tauri/plugins-public.key` if present.
- * - Private key (PKCS#8 PEM)          -> `~/.aterves-release/plugins-private.pem` (NEVER commit)
+ * - Private key (PKCS#8 PEM)          -> `~/.release-keys/plugins-private.pem` (NEVER commit)
  *
  * Usage:
  *   node scripts/keygen.mjs [--force] [--key-path <path>] [--pub-path <path>] [--no-sync-core]
@@ -34,7 +34,7 @@ function getFlagValue(flag) {
 
 const privateKeyPath =
   getFlagValue("--key-path") ||
-  path.join(os.homedir(), ".aterves-release", "plugins-private.pem");
+  path.join(os.homedir(), ".release-keys", "plugins-private.pem");
 const publicKeyPath =
   getFlagValue("--pub-path") ||
   path.join(repoRoot, "plugins-public.key");

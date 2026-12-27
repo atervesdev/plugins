@@ -179,7 +179,7 @@ export default sdk.definePlugin({
   apiVersion: 1,
   name: "Package Runner",
   jpName: "å®Ÿè¡Œãƒ»ãƒ‘ãƒƒã‚±ãƒ¼ã‚¸",
-  version: "1.0.1",
+  version: "1.0.0",
   author: "Aterves",
   category: "workspace",
   order: 10,

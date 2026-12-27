@@ -12,7 +12,7 @@
  * Usage:
  *   node scripts/build-registry.mjs [options]
  *     --base-url <url>     Base download URL for packages (default: https://github.com/atervesdev/plugins/releases/latest/download)
- *     --key <path>         Private key PEM path (default: $ATERVES_PLUGINS_SIGNING_KEY or ~/.aterves-release/plugins-private.pem)
+ *     --key <path>         Private key PEM path (default: $ATERVES_PLUGINS_SIGNING_KEY or ~/.release-keys/plugins-private.pem)
  *     --pub-key <path>     Public key file to cross-verify against (default: plugins-public.key)
  *     --out <path>         Output path (default: dist/registry.json)
  */
@@ -56,7 +56,7 @@ function loadPrivateKey() {
   }
   const keyPath =
     getFlagValue("--key") ||
-    path.join(os.homedir(), ".aterves-release", "plugins-private.pem");
+    path.join(os.homedir(), ".release-keys", "plugins-private.pem");
   if (!fs.existsSync(keyPath)) {
     console.error(
       `Plugin registry private signing key not found at:\n  ${keyPath}\n\n` +

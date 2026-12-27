@@ -76,8 +76,8 @@ function HomeFocusWidget({
             </div>
             <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
               {s.running
-                ? `RUNNING Â· ${formatTimerClock(displaySec)}`
-                : "POMODORO Â· STOPWATCH"}
+                ? `RUNNING · ${formatTimerClock(displaySec)}`
+                : "POMODORO · STOPWATCH"}
             </div>
           </div>
         </div>

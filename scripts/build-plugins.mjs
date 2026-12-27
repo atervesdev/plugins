@@ -104,9 +104,11 @@ function buildPluginCss(pkgDir, outCssPath) {
     : "";
 
   // Emit ONLY Tailwind v4 utilities referenced in this plugin's `src/` (no Preflight reset!).
+  // Wrap in `@layer utilities` so plugin rules never outrank host responsive classes (`md:grid-cols-2`, `lg:flex-row`).
   const cssSource =
-    `@import "tailwindcss/theme.css" reference;\n` +
-    `@import "tailwindcss/utilities.css" source("../${srcRel}");\n` +
+    `@layer theme, base, components, utilities;\n` +
+    `@import "tailwindcss/theme.css" layer(theme) reference;\n` +
+    `@import "tailwindcss/utilities.css" layer(utilities) source("../${srcRel}");\n` +
     customCss;
 
   fs.mkdirSync(distDir, { recursive: true });

@@ -56,8 +56,8 @@ function HomeTasksWidget({
           </div>
           <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
             {tasks.length > 0
-              ? tasks.map((tk) => tk.title).slice(0, 2).join(" Â· ")
-              : "KANBAN Â· TODO.MD SYNC"}
+              ? tasks.map((tk) => tk.title).slice(0, 2).join(" · ")
+              : "KANBAN · TODO.MD SYNC"}
           </div>
         </div>
       </div>

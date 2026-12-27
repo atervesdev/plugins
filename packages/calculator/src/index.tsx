@@ -125,7 +125,7 @@ export default sdk.definePlugin({
                   Quick Calculator
                 </div>
                 <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
-                  QUICK WINDOW Â· MATH
+                  QUICK WINDOW · MATH
                 </div>
               </div>
             </div>

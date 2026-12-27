@@ -162,8 +162,8 @@ function HomeExpensesWidget({
           </div>
           <div className="font-mono-tech text-[9.5px] truncate mt-0.5" style={{ color: "var(--ink-muted)" }}>
             {summary && summary.walletCount > 0
-              ? `${summary.totalLiquid} Â· ${summary.walletCount} WALLET${summary.walletCount === 1 ? "" : "S"}`
-              : "WALLETS Â· BUDGETS Â· FX"}
+              ? `${summary.totalLiquid} · ${summary.walletCount} WALLET${summary.walletCount === 1 ? "" : "S"}`
+              : "WALLETS · BUDGETS · FX"}
           </div>
         </div>
       </div>

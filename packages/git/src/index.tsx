@@ -238,7 +238,7 @@ export default sdk.definePlugin({
   apiVersion: 1,
   name: "Git Integration",
   jpName: "ç‰ˆç®¡ç†",
-  version: "1.0.0",
+  version: "1.0.1",
   author: "Aterves",
   category: "workspace",
   order: 9,

@@ -6,8 +6,6 @@ import {
   Film,
   Folder,
   FolderPlus,
-  GripVertical,
-  Music,
   Pencil,
   PlaySquare,
   Plus,
@@ -21,14 +19,12 @@ import {
   downloadYoutubeVideo,
   extractYoutubeVideoId,
   listEmbeddedYoutube,
-  loadYoutubePlaylists,
   removeEmbeddedYoutube,
-  saveYoutubePlaylists,
   subscribeYoutubeData,
   updateEmbeddedYoutube,
   type EmbeddedYoutubeItem,
-  type YoutubePlaylist,
 } from "./api";
+import { useYoutubePlaylists } from "./useYoutubePlaylists";
 import { YoutubeEmbedCard } from "./YoutubeEmbedCard";
 import {
   FILTER_OPTIONS,
@@ -50,20 +46,10 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
   const t = ctx.t;
 
   const [items, setItems] = useState<EmbeddedYoutubeItem[]>([]);
-  const [playlists, setPlaylists] = useState<YoutubePlaylist[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<YoutubeFilter>("all");
   const [sortBy, setSortBy] = useState<YoutubeSortBy>("modified");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [viewMode, setViewMode] = useState<YoutubeViewMode>("medium");
-
-  const [playlistName, setPlaylistName] = useState("");
-  const [activePlaylist, setActivePlaylist] = useState("");
-  const [renamingPlaylistId, setRenamingPlaylistId] = useState<string | null>(
-    null
-  );
-  const [renameValue, setRenameValue] = useState("");
-  const [draggedVideo, setDraggedVideo] = useState<string | null>(null);
-  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [quickUrl, setQuickUrl] = useState("");
   const [quickTitle, setQuickTitle] = useState("");
   const [showAddBar, setShowAddBar] = useState(false);
@@ -83,15 +69,6 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
       void reloadItems();
     });
   }, [reloadItems]);
-
-  useEffect(() => {
-    void loadYoutubePlaylists().then(setPlaylists);
-  }, []);
-
-  const persistPlaylists = useCallback((next: YoutubePlaylist[]) => {
-    setPlaylists(next);
-    void saveYoutubePlaylists(next).catch(console.error);
-  }, []);
 
   const handleAdd = useCallback(
     async (videoId: string, url: string, title: string) => {
@@ -115,6 +92,11 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
     },
     [sdk, workspaceId]
   );
+
+  const pl = useYoutubePlaylists({
+    items,
+    onDuplicateItem: handleAdd,
+  });
 
   const handleUpdate = useCallback((id: string, title: string, note: string) => {
     setItems((prev) =>
@@ -184,12 +166,9 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
     [sdk]
   );
 
-  const activePlaylistObj =
-    playlists.find((list) => list.id === activePlaylist) ?? null;
-
   const visiblePlaylists = useMemo(() => {
-    if (activePlaylist || categoryFilter === "video") return [];
-    const copy = [...playlists];
+    if (pl.activePlaylist || categoryFilter === "video") return [];
+    const copy = [...pl.playlists];
     copy.sort((a, b) => {
       const cmp =
         sortBy === "size"
@@ -198,13 +177,13 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return copy;
-  }, [activePlaylist, categoryFilter, playlists, sortBy, sortDir]);
+  }, [pl.activePlaylist, pl.playlists, categoryFilter, sortBy, sortDir]);
 
   const visibleItems = useMemo(() => {
-    if (!activePlaylist && categoryFilter === "folder") return [];
-    const playlistItemIds = new Set(playlists.flatMap((p) => p.itemIds));
-    const base = activePlaylist
-      ? items.filter((item) => activePlaylistObj?.itemIds.includes(item.id))
+    if (!pl.activePlaylist && categoryFilter === "folder") return [];
+    const playlistItemIds = new Set(pl.playlists.flatMap((p) => p.itemIds));
+    const base = pl.activePlaylist
+      ? items.filter((item) => pl.activePlaylistObj?.itemIds.includes(item.id))
       : items.filter((item) => !playlistItemIds.has(item.id));
     const copy = [...base];
     copy.sort((a, b) => {
@@ -215,147 +194,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return copy;
-  }, [activePlaylist, activePlaylistObj, categoryFilter, items, playlists, sortBy, sortDir]);
-
-  const createPlaylist = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    persistPlaylists([
-      ...playlists,
-      { id: `playlist-${Date.now()}`, name: trimmed, itemIds: [] },
-    ]);
-    setPlaylistName("");
-  };
-
-  const assignToPlaylist = async (
-    listId: string,
-    videoIdOverride?: string,
-    copyOverride?: boolean
-  ) => {
-    const vid = videoIdOverride || draggedVideo;
-    if (!vid) return;
-    const shouldCopy = copyOverride ?? false;
-    if (shouldCopy) {
-      const source = items.find((i) => i.id === vid);
-      const created = source
-        ? await handleAdd(source.videoId, source.url, source.title)
-        : undefined;
-      const targetId = created?.id ?? vid;
-      persistPlaylists(
-        playlists.map((list) =>
-          list.id === listId
-            ? { ...list, itemIds: [...new Set([...list.itemIds, targetId])] }
-            : list
-        )
-      );
-    } else {
-      persistPlaylists(
-        playlists.map((list) =>
-          list.id === listId
-            ? { ...list, itemIds: [...new Set([...list.itemIds, vid])] }
-            : { ...list, itemIds: list.itemIds.filter((id) => id !== vid) }
-        )
-      );
-    }
-    setDraggedVideo(null);
-    setDropTargetKey(null);
-  };
-
-  const createPlaylistFromPair = (
-    targetItem: EmbeddedYoutubeItem,
-    draggedId: string
-  ) => {
-    if (!draggedId || draggedId === targetItem.id) return;
-    const baseName = `Playlist ${playlists.length + 1}`;
-    const cleaned = playlists.map((list) => ({
-      ...list,
-      itemIds: list.itemIds.filter(
-        (id) => id !== draggedId && id !== targetItem.id
-      ),
-    }));
-    const newList: YoutubePlaylist = {
-      id: `playlist-${Date.now()}`,
-      name: baseName,
-      itemIds: [targetItem.id, draggedId],
-    };
-    persistPlaylists([...cleaned, newList]);
-    setDraggedVideo(null);
-    setDropTargetKey(null);
-  };
-
-  const removeFromPlaylist = (listId: string, itemId: string) => {
-    persistPlaylists(
-      playlists.map((list) =>
-        list.id === listId
-          ? { ...list, itemIds: list.itemIds.filter((id) => id !== itemId) }
-          : list
-      )
-    );
-  };
-
-  const commitRenamePlaylist = (listId: string) => {
-    const trimmed = renameValue.trim();
-    if (trimmed) {
-      persistPlaylists(
-        playlists.map((list) =>
-          list.id === listId ? { ...list, name: trimmed } : list
-        )
-      );
-    }
-    setRenamingPlaylistId(null);
-  };
-
-  const startPointerDrag = (videoId: string, e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest("button, input, textarea, select, a, iframe")) return;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let active = false;
-
-    const onMove = (ev: PointerEvent) => {
-      if (!active) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
-        active = true;
-        setDraggedVideo(videoId);
-      }
-      const el = document
-        .elementFromPoint(ev.clientX, ev.clientY)
-        ?.closest("[data-yt-drop]") as HTMLElement | null;
-      const key = el?.getAttribute("data-yt-drop") ?? null;
-      setDropTargetKey(key && key !== `video:${videoId}` ? key : null);
-    };
-
-    const onUp = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      if (!active) return;
-      const el = document
-        .elementFromPoint(ev.clientX, ev.clientY)
-        ?.closest("[data-yt-drop]") as HTMLElement | null;
-      const key = el?.getAttribute("data-yt-drop") ?? "";
-      if (key.startsWith("playlist:")) {
-        void assignToPlaylist(
-          key.slice("playlist:".length),
-          videoId,
-          ev.ctrlKey || ev.altKey ? true : undefined
-        );
-      } else if (key.startsWith("video:")) {
-        const targetId = key.slice("video:".length);
-        const targetItem = items.find((i) => i.id === targetId);
-        if (targetItem && targetId !== videoId) {
-          createPlaylistFromPair(targetItem, videoId);
-        }
-      }
-      setDraggedVideo(null);
-      setDropTargetKey(null);
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  };
+  }, [pl.activePlaylist, pl.activePlaylistObj, pl.playlists, categoryFilter, items, sortBy, sortDir]);
 
   const handleQuickAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -382,10 +221,10 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
         style={{ borderColor: "var(--rule)" }}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          {activePlaylistObj && (
+          {pl.activePlaylistObj && (
             <button
               type="button"
-              onClick={() => setActivePlaylist("")}
+              onClick={() => pl.setActivePlaylist("")}
               className="w-7 h-7 flex items-center justify-center rounded-[2px] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer shrink-0"
               style={{ color: "var(--ink-secondary)" }}
               title="Back to YouTube root"
@@ -395,13 +234,13 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
           )}
           <button
             type="button"
-            onClick={() => setActivePlaylist("")}
+            onClick={() => pl.setActivePlaylist("")}
             className="aterves-title text-[12px] hover:underline cursor-pointer truncate"
             style={{ color: "var(--ink-primary)" }}
           >
             {t.youtubeTitle || "YouTube Embeds"}
           </button>
-          {activePlaylistObj && (
+          {pl.activePlaylistObj && (
             <>
               <span className="text-[11px]" style={{ color: "var(--ink-faint)" }}>
                 /
@@ -410,7 +249,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                 className="text-[12px] font-light truncate"
                 style={{ color: "var(--ink-secondary)" }}
               >
-                {activePlaylistObj.name}
+                {pl.activePlaylistObj.name}
               </span>
             </>
           )}
@@ -478,7 +317,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
             className="font-mono-tech text-[10px]"
             style={{ color: "var(--ink-faint)" }}
           >
-            {totalVisibleCount} / {playlists.length + items.length}
+            {totalVisibleCount} / {pl.playlists.length + items.length}
           </span>
           <Dropdown
             value={viewMode}
@@ -553,11 +392,11 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
             color: "var(--ink-primary)",
           }}
           placeholder="New playlist folder..."
-          value={playlistName}
-          onChange={(e) => setPlaylistName(e.target.value)}
+          value={pl.playlistName}
+          onChange={(e) => pl.setPlaylistName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && playlistName.trim()) {
-              createPlaylist(playlistName);
+            if (e.key === "Enter" && pl.playlistName.trim()) {
+              pl.createPlaylist(pl.playlistName);
             }
           }}
         />
@@ -568,7 +407,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
             borderColor: "var(--rule-strong)",
             color: "var(--ink-primary)",
           }}
-          onClick={() => createPlaylist(playlistName)}
+          onClick={() => pl.createPlaylist(pl.playlistName)}
         >
           <FolderPlus className="w-3.5 h-3.5 stroke-[1.3]" />
           <span>New Playlist</span>
@@ -579,7 +418,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
       </div>
 
       {/* Body */}
-      {items.length === 0 && playlists.length === 0 ? (
+      {items.length === 0 && pl.playlists.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center px-8 text-center space-y-2">
           <PlaySquare
             className="w-8 h-8 stroke-[1.1] opacity-40"
@@ -622,12 +461,12 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
               )}
 
               {visiblePlaylists.map((list) => {
-                const isDrop = dropTargetKey === `playlist:${list.id}`;
+                const isDrop = pl.dropTargetKey === `playlist:${list.id}`;
                 return (
                   <div
                     key={list.id}
                     data-yt-drop={`playlist:${list.id}`}
-                    onDoubleClick={() => setActivePlaylist(list.id)}
+                    onDoubleClick={() => pl.setActivePlaylist(list.id)}
                     className={`px-3 py-2 flex items-center justify-between gap-3 hover:bg-[var(--bg-hover)] cursor-pointer ${
                       viewMode === "details"
                         ? "grid grid-cols-[1fr_140px_140px_120px]"
@@ -639,22 +478,22 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                   >
                     <div
                       className="flex items-center gap-2 min-w-0"
-                      onClick={() => setActivePlaylist(list.id)}
+                      onClick={() => pl.setActivePlaylist(list.id)}
                     >
                       <Folder
                         className="w-4 h-4 stroke-[1.4] shrink-0"
                         style={{ color: "var(--accent)" }}
                       />
-                      {renamingPlaylistId === list.id ? (
+                      {pl.renamingPlaylistId === list.id ? (
                         <input
                           type="text"
                           autoFocus
-                          value={renameValue}
-                          onChange={(e) => setRenameValue(e.target.value)}
-                          onBlur={() => commitRenamePlaylist(list.id)}
+                          value={pl.renameValue}
+                          onChange={(e) => pl.setRenameValue(e.target.value)}
+                          onBlur={() => pl.commitRenamePlaylist(list.id)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") commitRenamePlaylist(list.id);
-                            if (e.key === "Escape") setRenamingPlaylistId(null);
+                            if (e.key === "Enter") pl.commitRenamePlaylist(list.id);
+                            if (e.key === "Escape") pl.cancelRenamePlaylist();
                           }}
                           onClick={(e) => e.stopPropagation()}
                           className="h-6 px-1.5 border rounded-[2px] text-[12px] bg-[var(--bg-canvas)] outline-none"
@@ -690,8 +529,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setRenamingPlaylistId(list.id);
-                          setRenameValue(list.name);
+                          pl.beginRenamePlaylist(list);
                         }}
                         className="w-6 h-6 rounded-[2px] border flex items-center justify-center hover:bg-[var(--bg-hover)] cursor-pointer"
                         style={{
@@ -706,10 +544,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          persistPlaylists(
-                            playlists.filter((p) => p.id !== list.id)
-                          );
-                          if (activePlaylist === list.id) setActivePlaylist("");
+                          pl.deletePlaylist(list.id);
                         }}
                         className="w-6 h-6 rounded-[2px] border flex items-center justify-center hover:bg-[var(--bg-hover)] cursor-pointer"
                         style={{
@@ -726,12 +561,12 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
               })}
 
               {visibleItems.map((item) => {
-                const isDrop = dropTargetKey === `video:${item.id}`;
+                const isDrop = pl.dropTargetKey === `video:${item.id}`;
                 return (
                   <div
                     key={item.id}
                     data-yt-drop={`video:${item.id}`}
-                    onPointerDown={(e) => startPointerDrag(item.id, e)}
+                    onPointerDown={(e) => pl.startPointerDrag(item.id, e)}
                     className={`px-3 py-2 flex items-center justify-between gap-3 hover:bg-[var(--bg-hover)] ${
                       viewMode === "details"
                         ? "grid grid-cols-[1fr_140px_140px_120px]"
@@ -782,11 +617,11 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                       >
                         <ExternalLink className="w-3 h-3" />
                       </button>
-                      {activePlaylistObj && (
+                      {pl.activePlaylistObj && (
                         <button
                           type="button"
                           onClick={() =>
-                            removeFromPlaylist(activePlaylistObj.id, item.id)
+                            pl.removeFromPlaylist(pl.activePlaylistObj!.id, item.id)
                           }
                           className="w-6 h-6 rounded-[2px] border flex items-center justify-center hover:bg-[var(--bg-hover)] cursor-pointer"
                           style={{
@@ -818,12 +653,12 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
           ) : (
             <div className={`grid gap-4 ${getGridClass(viewMode)}`}>
               {visiblePlaylists.map((list) => {
-                const isDrop = dropTargetKey === `playlist:${list.id}`;
+                const isDrop = pl.dropTargetKey === `playlist:${list.id}`;
                 return (
                   <div
                     key={list.id}
                     data-yt-drop={`playlist:${list.id}`}
-                    onClick={() => setActivePlaylist(list.id)}
+                    onClick={() => pl.setActivePlaylist(list.id)}
                     className="border rounded-[2px] p-4 flex flex-col justify-between gap-3 cursor-pointer hover:bg-[var(--bg-hover)] transition-colors"
                     style={{
                       backgroundColor: isDrop
@@ -838,18 +673,18 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                           className="w-5 h-5 stroke-[1.4] shrink-0"
                           style={{ color: "var(--accent)" }}
                         />
-                        {renamingPlaylistId === list.id ? (
+                        {pl.renamingPlaylistId === list.id ? (
                           <input
                             type="text"
                             autoFocus
-                            value={renameValue}
-                            onChange={(e) => setRenameValue(e.target.value)}
-                            onBlur={() => commitRenamePlaylist(list.id)}
+                            value={pl.renameValue}
+                            onChange={(e) => pl.setRenameValue(e.target.value)}
+                            onBlur={() => pl.commitRenamePlaylist(list.id)}
                             onKeyDown={(e) => {
                               if (e.key === "Enter")
-                                commitRenamePlaylist(list.id);
+                                pl.commitRenamePlaylist(list.id);
                               if (e.key === "Escape")
-                                setRenamingPlaylistId(null);
+                                pl.cancelRenamePlaylist();
                             }}
                             onClick={(e) => e.stopPropagation()}
                             className="h-6 px-1.5 border rounded-[2px] text-[13px] bg-[var(--bg-canvas)] outline-none w-full"
@@ -869,8 +704,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setRenamingPlaylistId(list.id);
-                            setRenameValue(list.name);
+                            pl.beginRenamePlaylist(list);
                           }}
                           className="w-6 h-6 rounded-[2px] border flex items-center justify-center hover:bg-[var(--bg-hover)] cursor-pointer"
                           style={{
@@ -885,9 +719,7 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            persistPlaylists(
-                              playlists.filter((p) => p.id !== list.id)
-                            );
+                            pl.deletePlaylist(list.id);
                           }}
                           className="w-6 h-6 rounded-[2px] border flex items-center justify-center hover:bg-[var(--bg-hover)] cursor-pointer"
                           style={{
@@ -925,14 +757,14 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
                   onDownload={handleDownload}
                   onOpenExternal={handleOpenExternal}
                   onRemoveFromPlaylist={
-                    activePlaylistObj
-                      ? () => removeFromPlaylist(activePlaylistObj.id, item.id)
+                    pl.activePlaylistObj
+                      ? () => pl.removeFromPlaylist(pl.activePlaylistObj!.id, item.id)
                       : undefined
                   }
                   dataYtDrop={`video:${item.id}`}
-                  onPointerDown={(e) => startPointerDrag(item.id, e)}
-                  isDragging={draggedVideo === item.id}
-                  isDropTarget={dropTargetKey === `video:${item.id}`}
+                  onPointerDown={(e) => pl.startPointerDrag(item.id, e)}
+                  isDragging={pl.draggedVideo === item.id}
+                  isDropTarget={pl.dropTargetKey === `video:${item.id}`}
                 />
               ))}
             </div>
@@ -942,4 +774,3 @@ export function EmbeddedYoutubePane({ ctx }: { ctx: ModuleRuntimeContext }) {
     </main>
   );
 }
-

@@ -11,6 +11,7 @@
     "build:plugins": "node scripts/build-plugins.mjs",
     "build:registry": "node scripts/build-registry.mjs",
     "build:all": "bun run build:plugins && bun run build:registry",
+    "registry:publish": "node scripts/publish-registry.mjs",
     "dev:registry": "node scripts/dev-registry.mjs"
   },
   "dependencies": {

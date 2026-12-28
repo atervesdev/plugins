@@ -1,20 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
-  ArrowRightLeft,
   ChevronLeft,
   ChevronRight,
   Download,
-  Edit3,
-  Paperclip,
   Plus,
-  Receipt,
-  Repeat,
-  Search,
   Sliders,
-  Trash2,
-  TrendingDown,
-  TrendingUp,
   Upload,
   Wallet,
 } from "lucide-react";
@@ -38,7 +28,6 @@ import {
   EXPENSE_CATEGORIES,
   EXPENSE_CURRENCY_OPTIONS,
   fetchAndCacheFxRates,
-  formatLedgerMoney,
   hydrateExpenseDisplayCurrency,
   INCOME_CATEGORIES,
   listExpenseBudgets,
@@ -63,15 +52,14 @@ import {
   type ExpenseWallet,
   type FxRates,
 } from "./api";
-import {
-  BudgetModal,
-  ExpenseFormModal,
-  WalletManagerModal,
-  WalletTypeIcon,
-} from "./ExpenseModal";
+import { formatMonthLabel, getCurrentMonth, shiftMonth } from "./dateUtils";
+import { ExpensesAnalytics } from "./ExpensesAnalytics";
+import { BudgetModal, ExpenseFormModal, WalletManagerModal } from "./ExpenseModal";
+import { LedgerTable } from "./LedgerTable";
+import { QuickAddBar } from "./QuickAddBar";
+import { WalletsStrip } from "./WalletsStrip";
 
 const sdk = getAtervesSdk();
-const { Dropdown } = sdk.ui;
 
 interface ExpensesPaneProps {
   t: Dictionary;
@@ -85,42 +73,6 @@ interface ExpensesPaneProps {
   dateFormat: DateFormatPreference;
 }
 
-function getCurrentMonth(city: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: sdk.formatting.timeZoneForCity(city),
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(new Date());
-  const year = parts.find((part) => part.type === "year")?.value ?? "1970";
-  const month = parts.find((part) => part.type === "month")?.value ?? "01";
-  return `${year}-${month}`;
-}
-
-function shiftMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(y, (m || 1) - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function formatMonthLabel(ym: string, locale: Locale, city: string): string {
-  if (ym === "all") return "All Time";
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(y, (m || 1) - 1, 1);
-  return d.toLocaleDateString(locale === "ja" ? "ja-JP" : "en-US", {
-    year: "numeric",
-    month: "short",
-    timeZone: sdk.formatting.timeZoneForCity(city),
-  });
-}
-
-function formatEntryDate(raw: string, locale: Locale, format: DateFormatPreference): string {
-  const [year, month, day] = raw.split("-").map(Number);
-  if (!year || !month || !day) return raw;
-  if (format === "system") return new Intl.DateTimeFormat(locale === "ja" ? "ja-JP" : "en-US", { year: "numeric", month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
-  if (format === "ymd") return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  return format === "mdy" ? `${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}/${year}` : `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
-}
-
 export function ExpensesPane({
   t,
   bilingual,
@@ -132,7 +84,6 @@ export function ExpensesPane({
   currency,
   dateFormat,
 }: ExpensesPaneProps) {
-  // All entries across all workspaces (needed for exact global wallet balances)
   const [allEntries, setAllEntries] = useState<ExpenseEntry[]>([]);
   const [wallets, setWallets] = useState<ExpenseWallet[]>([]);
   const [budgets, setBudgets] = useState<ExpenseBudget[]>([]);
@@ -148,12 +99,10 @@ export function ExpensesPane({
   }, [currency]);
   const [fxRates, setFxRates] = useState<FxRates>(DEFAULT_FX_RATES);
 
-  // Filters
   const [search, setSearch] = useState("");
   const [kindFilter, setKindFilter] = useState<"all" | ExpenseKind>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
-  // Quick-add bar state
   const [qKind, setQKind] = useState<ExpenseKind>("expense");
   const [qWalletId, setQWalletId] = useState<string>("");
   const [qTransferToId, setQTransferToId] = useState<string>("");
@@ -162,7 +111,6 @@ export function ExpensesPane({
   const [qCurrency, setQCurrency] = useState<ExpenseCurrency>(displayCurrency);
   const [qCategory, setQCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
 
-  // Modals & status toast
   const [formOpen, setFormOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ExpenseEntry | null>(null);
   const [walletModalOpen, setWalletModalOpen] = useState(false);
@@ -172,20 +120,11 @@ export function ExpensesPane({
   const showToast = (msg: string) => {
     const lower = msg.toLowerCase();
     if (lower.includes("first") || lower.includes("before") || lower.includes("no valid") || lower.includes("different")) {
-      sdk.notifications.warning(msg, {
-        category: "module",
-        source: "Expense Ledger",
-      });
+      sdk.notifications.warning(msg, { category: "module", source: "Expense Ledger" });
     } else if (lower.includes("deleted") || lower.includes("removed")) {
-      sdk.notifications.info(msg, {
-        category: "module",
-        source: "Expense Ledger",
-      });
+      sdk.notifications.info(msg, { category: "module", source: "Expense Ledger" });
     } else {
-      sdk.notifications.success(msg, {
-        category: "module",
-        source: "Expense Ledger",
-      });
+      sdk.notifications.success(msg, { category: "module", source: "Expense Ledger" });
     }
   };
 
@@ -218,12 +157,8 @@ export function ExpensesPane({
     });
   }, [reloadAll]);
 
-  const activeWallets = useMemo(
-    () => wallets.filter((w) => !w.archived),
-    [wallets]
-  );
+  const activeWallets = useMemo(() => wallets.filter((w) => !w.archived), [wallets]);
 
-  // Keep quick-add wallet valid when wallets load or filter changes
   useEffect(() => {
     if (activeWallets.length === 0) return;
     if (walletFilter !== "all" && activeWallets.some((w) => w.id === walletFilter)) {
@@ -246,7 +181,6 @@ export function ExpensesPane({
     }
   }, [qKind, qWalletId, qTransferToId, activeWallets]);
 
-  // Refresh FX rates once if stale
   useEffect(() => {
     let active = true;
     void loadCachedFxRates().then((cached) => {
@@ -283,13 +217,11 @@ export function ExpensesPane({
     return map;
   }, [wallets]);
 
-  // Live balances per wallet (computed across ALL entries so balances are always true)
   const walletBalances = useMemo(
     () => computeWalletBalances(wallets, allEntries, fxRates),
     [wallets, allEntries, fxRates]
   );
 
-  // Total liquid balance across all active wallets (normalized to displayCurrency)
   const totalWalletsBalance = useMemo(() => {
     let total = 0;
     for (const w of activeWallets) {
@@ -300,32 +232,22 @@ export function ExpensesPane({
     return total;
   }, [activeWallets, walletBalances, displayCurrency, fxRates]);
 
-  // Scope + Wallet filtered entries (all months)
   const scopedEntries = useMemo(() => {
     return allEntries.filter((e) => {
       if (scope === "__personal__" && e.workspaceId !== "") return false;
       if (scope === "workspace" && e.workspaceId !== activeWorkspaceId) return false;
-      if (
-        walletFilter !== "all" &&
-        e.walletId !== walletFilter &&
-        e.transferToWalletId !== walletFilter
-      ) {
+      if (walletFilter !== "all" && e.walletId !== walletFilter && e.transferToWalletId !== walletFilter) {
         return false;
       }
       return true;
     });
   }, [allEntries, scope, activeWorkspaceId, walletFilter]);
 
-  // Month-scoped entries (before search/category filter) for KPIs & charts
   const monthEntries = useMemo(
-    () =>
-      month === "all"
-        ? scopedEntries
-        : scopedEntries.filter((e) => e.date.startsWith(month)),
+    () => (month === "all" ? scopedEntries : scopedEntries.filter((e) => e.date.startsWith(month))),
     [scopedEntries, month]
   );
 
-  // Filtered rows for table
   const visibleEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return monthEntries.filter((e) => {
@@ -333,9 +255,7 @@ export function ExpensesPane({
       if (categoryFilter !== "all" && e.category !== categoryFilter) return false;
       if (q) {
         const wName = walletMap.get(e.walletId)?.name ?? "";
-        const toName = e.transferToWalletId
-          ? walletMap.get(e.transferToWalletId)?.name ?? ""
-          : "";
+        const toName = e.transferToWalletId ? walletMap.get(e.transferToWalletId)?.name ?? "" : "";
         const hay = `${e.title} ${e.vendor} ${e.category} ${wName} ${toName} ${e.note} ${e.tags.join(" ")} ${e.date}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
@@ -343,7 +263,6 @@ export function ExpensesPane({
     });
   }, [monthEntries, kindFilter, categoryFilter, search, walletMap]);
 
-  // Effective budget helper
   const getEffectiveBudget = useCallback(
     (categoryKey: string): number | null => {
       const exact = budgets.find(
@@ -359,12 +278,10 @@ export function ExpensesPane({
     [budgets, resolvedScopeKey, month, displayCurrency, fxRates]
   );
 
-  // KPIs & Category Breakdown (transfers excluded from income/expense spend totals)
   const { totalIncome, totalExpense, netBalance, categoryStats, monthlyTrend } = useMemo(() => {
     let inc = 0;
     let exp = 0;
     const catTotals = new Map<string, number>();
-
     for (const e of monthEntries) {
       if (e.kind === "transfer") continue;
       const norm = convertLedgerAmount(e.amount, e.currency, displayCurrency, fxRates);
@@ -375,7 +292,6 @@ export function ExpensesPane({
         catTotals.set(e.category, (catTotals.get(e.category) ?? 0) + norm);
       }
     }
-
     const cats = Array.from(catTotals.entries())
       .map(([name, value]) => ({
         name,
@@ -387,9 +303,7 @@ export function ExpensesPane({
 
     const anchor = month === "all" ? getCurrentMonth(city) : month;
     const months6: string[] = [];
-    for (let i = 5; i >= 0; i--) {
-      months6.push(shiftMonth(anchor, -i));
-    }
+    for (let i = 5; i >= 0; i--) months6.push(shiftMonth(anchor, -i));
     const trend = months6.map((ym) => {
       let mInc = 0;
       let mExp = 0;
@@ -402,13 +316,7 @@ export function ExpensesPane({
       return { ym, label: ym.slice(5), income: mInc, expense: mExp };
     });
 
-    return {
-      totalIncome: inc,
-      totalExpense: exp,
-      netBalance: inc - exp,
-      categoryStats: cats,
-      monthlyTrend: trend,
-    };
+    return { totalIncome: inc, totalExpense: exp, netBalance: inc - exp, categoryStats: cats, monthlyTrend: trend };
   }, [monthEntries, scopedEntries, month, city, displayCurrency, fxRates, getEffectiveBudget]);
 
   const totalBudget = getEffectiveBudget("__total__");
@@ -481,9 +389,7 @@ export function ExpensesPane({
     if (sdk.runtime.isTauri()) {
       try {
         const saved = await saveExpensesCsvWithDialog(defaultName, csv);
-        if (saved) {
-          showToast(`Exported ${visibleEntries.length} rows`);
-        }
+        if (saved) showToast(`Exported ${visibleEntries.length} rows`);
       } catch (err) {
         console.error("CSV export failed:", err);
       }
@@ -500,8 +406,7 @@ export function ExpensesPane({
   };
 
   const handleImportCsv = async () => {
-    const defaultWid =
-      (walletFilter !== "all" ? walletFilter : activeWallets[0]?.id) ?? "";
+    const defaultWid = (walletFilter !== "all" ? walletFilter : activeWallets[0]?.id) ?? "";
     if (!defaultWid) {
       showToast("Create a wallet before importing CSV");
       setWalletModalOpen(true);
@@ -539,7 +444,6 @@ export function ExpensesPane({
       className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden"
       style={{ backgroundColor: "var(--bg-canvas)" }}
     >
-      {/* Hidden browser CSV fallback input */}
       <input
         ref={csvFileInputRef}
         type="file"
@@ -547,8 +451,7 @@ export function ExpensesPane({
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          const defaultWid =
-            (walletFilter !== "all" ? walletFilter : activeWallets[0]?.id) ?? "";
+          const defaultWid = (walletFilter !== "all" ? walletFilter : activeWallets[0]?.id) ?? "";
           if (!file || !defaultWid) return;
           void file.text().then(async (txt) => {
             const parsed = parseExpensesFromCsv(
@@ -583,12 +486,8 @@ export function ExpensesPane({
           )}
         </div>
 
-        {/* Scope, Month, Currency, Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <div
-            className="flex items-center border rounded-[2px] overflow-hidden font-mono-tech text-[9.5px]"
-            style={{ borderColor: "var(--rule)" }}
-          >
+          <div className="flex items-center border rounded-[2px] overflow-hidden font-mono-tech text-[9.5px]" style={{ borderColor: "var(--rule)" }}>
             {(
               [
                 { id: "all", label: "ALL" },
@@ -612,10 +511,7 @@ export function ExpensesPane({
             ))}
           </div>
 
-          <div
-            className="flex items-center border rounded-[2px] font-mono-tech text-[10px]"
-            style={{ borderColor: "var(--rule)" }}
-          >
+          <div className="flex items-center border rounded-[2px] font-mono-tech text-[10px]" style={{ borderColor: "var(--rule)" }}>
             <button
               type="button"
               onClick={() => setMonth((m) => (m === "all" ? getCurrentMonth(city) : shiftMonth(m, -1)))}
@@ -712,10 +608,7 @@ export function ExpensesPane({
               setFormOpen(true);
             }}
             className="h-7 px-3 rounded-[2px] flex items-center gap-1.5 font-mono-tech text-[10px] cursor-pointer"
-            style={{
-              backgroundColor: "var(--accent)",
-              color: "var(--accent-ink)",
-            }}
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-ink)" }}
           >
             <Plus className="w-3.5 h-3.5 stroke-[1.8]" />
             <span>LOG ENTRY</span>
@@ -726,729 +619,94 @@ export function ExpensesPane({
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-5 space-y-5">
         <div className="max-w-[1160px] mx-auto space-y-5">
-          {/* Wallets / Accounts Strip */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-              <span>
-                WALLETS &amp; ACCOUNTS · 口座・財布
-                {walletFilter !== "all" && (
-                  <button
-                    type="button"
-                    onClick={() => setWalletFilter("all")}
-                    className="ml-2 underline cursor-pointer"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    CLEAR FILTER ({walletMap.get(walletFilter)?.name})
-                  </button>
-                )}
-              </span>
-              <span>
-                TOTAL LIQUID: {formatLedgerMoney(totalWalletsBalance, displayCurrency)}
-              </span>
-            </div>
+          <WalletsStrip
+            activeWallets={activeWallets}
+            walletMap={walletMap}
+            walletBalances={walletBalances}
+            walletFilter={walletFilter}
+            totalWalletsBalance={totalWalletsBalance}
+            displayCurrency={displayCurrency}
+            fxRates={fxRates}
+            onSelectWallet={(id) => setWalletFilter((prev) => (prev === id ? "all" : id))}
+            onClearFilter={() => setWalletFilter("all")}
+            onAddWallet={() => setWalletModalOpen(true)}
+          />
 
-            <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1">
-              {activeWallets.map((w) => {
-                const summary = walletBalances.get(w.id);
-                const nativeBal = summary ? summary.balance : w.initialBalance;
-                const convertedBal = convertLedgerAmount(
-                  nativeBal,
-                  w.currency,
-                  displayCurrency,
-                  fxRates
-                );
-                const selected = walletFilter === w.id;
-                return (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() =>
-                      setWalletFilter((prev) => (prev === w.id ? "all" : w.id))
-                    }
-                    className="min-w-[184px] max-w-[220px] shrink-0 border rounded-[3px] px-3.5 py-3 text-left transition-colors hover:bg-[var(--bg-hover)] cursor-pointer relative"
-                    style={{
-                      backgroundColor: selected ? "var(--bg-active)" : "var(--bg-surface)",
-                      borderColor: selected ? "var(--accent)" : "var(--rule)",
-                    }}
-                  >
-                    {selected && (
-                      <span
-                        className="absolute top-0 left-0 right-0 h-[2px]"
-                        style={{ backgroundColor: "var(--accent)" }}
-                      />
-                    )}
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 min-w-0">
-                        <span style={{ color: "var(--accent)" }}>
-                          <WalletTypeIcon type={w.walletType} className="w-3.5 h-3.5 stroke-[1.45]" />
-                        </span>
-                        <span
-                          className="text-[12.5px] font-medium truncate"
-                          style={{ color: "var(--ink-primary)" }}
-                        >
-                          {w.name}
-                        </span>
-                      </span>
-                      <span
-                        className="font-mono-tech text-[8.5px] uppercase px-1 py-[0.5px] border rounded-[2px] shrink-0"
-                        style={{ borderColor: "var(--rule)", color: "var(--ink-faint)" }}
-                      >
-                        {w.walletType}
-                      </span>
-                    </div>
+          <ExpensesAnalytics
+            monthEntries={monthEntries}
+            month={month}
+            locale={locale}
+            city={city}
+            displayCurrency={displayCurrency}
+            totalIncome={totalIncome}
+            totalExpense={totalExpense}
+            netBalance={netBalance}
+            totalBudget={totalBudget}
+            totalBudgetPct={totalBudgetPct}
+            categoryStats={categoryStats}
+            categoryFilter={categoryFilter}
+            monthlyTrend={monthlyTrend}
+            maxTrend={maxTrend}
+            onEditBudget={() => setBudgetModalOpen(true)}
+            onToggleCategory={(name) => setCategoryFilter((prev) => (prev === name ? "all" : name))}
+            onSelectMonth={setMonth}
+          />
 
-                    <div
-                      className="font-mono-tech text-[17px] font-light mt-2 tabular-nums truncate"
-                      style={{ color: nativeBal < 0 ? "var(--accent)" : "var(--ink-primary)" }}
-                    >
-                      {formatLedgerMoney(nativeBal, w.currency)}
-                    </div>
-
-                    <div className="flex items-center justify-between font-mono-tech text-[9px] mt-1" style={{ color: "var(--ink-faint)" }}>
-                      <span>
-                        {w.currency.toUpperCase() !== displayCurrency
-                          ? `≈ ${formatLedgerMoney(convertedBal, displayCurrency)}`
-                          : `${summary?.txCount ?? 0} tx`}
-                      </span>
-                      <span>{w.currency}</span>
-                    </div>
-                  </button>
-                );
-              })}
-
-              {/* Add Wallet Card */}
-              <button
-                type="button"
-                onClick={() => setWalletModalOpen(true)}
-                className="min-w-[136px] shrink-0 border border-dashed rounded-[3px] px-3 py-3 flex flex-col items-center justify-center gap-1.5 hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
-                style={{ borderColor: "var(--rule-strong)", color: "var(--ink-muted)" }}
-              >
-                <Plus className="w-4 h-4 stroke-[1.4]" style={{ color: "var(--accent)" }} />
-                <span className="font-mono-tech text-[9.5px] tracking-[0.1em]">
-                  ADD WALLET
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* KPI Summary Strip */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div
-              className="border rounded-[3px] p-4"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule)" }}
-            >
-              <div className="flex items-center justify-between font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-                <span>EXPENSES · 支出</span>
-                <TrendingDown className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} />
-              </div>
-              <div className="font-mono-tech text-[22px] font-light mt-1.5 tabular-nums" style={{ color: "var(--ink-primary)" }}>
-                {formatLedgerMoney(totalExpense, displayCurrency)}
-              </div>
-              <div className="font-mono-tech text-[9.5px] mt-1" style={{ color: "var(--ink-faint)" }}>
-                {monthEntries.filter((e) => e.kind === "expense").length} entries
-              </div>
-            </div>
-
-            <div
-              className="border rounded-[3px] p-4"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule)" }}
-            >
-              <div className="flex items-center justify-between font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-                <span>INCOME · 収入</span>
-                <TrendingUp className="w-3.5 h-3.5" style={{ color: "var(--ink-secondary)" }} />
-              </div>
-              <div className="font-mono-tech text-[22px] font-light mt-1.5 tabular-nums" style={{ color: "var(--ink-primary)" }}>
-                {formatLedgerMoney(totalIncome, displayCurrency)}
-              </div>
-              <div className="font-mono-tech text-[9.5px] mt-1" style={{ color: "var(--ink-faint)" }}>
-                {monthEntries.filter((e) => e.kind === "income").length} entries
-              </div>
-            </div>
-
-            <div
-              className="border rounded-[3px] p-4"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule)" }}
-            >
-              <div className="font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-                PERIOD NET · 収支
-              </div>
-              <div
-                className="font-mono-tech text-[22px] font-light mt-1.5 tabular-nums"
-                style={{ color: netBalance < 0 ? "var(--accent)" : "var(--ink-primary)" }}
-              >
-                {netBalance >= 0 ? "+" : ""}
-                {formatLedgerMoney(netBalance, displayCurrency)}
-              </div>
-              <div className="font-mono-tech text-[9.5px] mt-1" style={{ color: "var(--ink-faint)" }}>
-                {totalIncome > 0
-                  ? `${Math.round(((totalIncome - totalExpense) / totalIncome) * 100)}% savings rate`
-                  : "Normalized to " + displayCurrency}
-              </div>
-            </div>
-
-            <div
-              className="border rounded-[3px] p-4"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor:
-                  totalBudgetPct !== null && totalBudgetPct >= 100
-                    ? "var(--accent)"
-                    : "var(--rule)",
-              }}
-            >
-              <div className="flex items-center justify-between font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-                <span>MONTHLY BUDGET</span>
-                <button
-                  type="button"
-                  onClick={() => setBudgetModalOpen(true)}
-                  className="hover:underline cursor-pointer"
-                  style={{ color: "var(--accent)" }}
-                >
-                  EDIT
-                </button>
-              </div>
-              {totalBudget ? (
-                <>
-                  <div className="font-mono-tech text-[22px] font-light mt-1.5 tabular-nums" style={{ color: "var(--ink-primary)" }}>
-                    {totalBudgetPct}%
-                  </div>
-                  <div className="mt-1.5 space-y-1">
-                    <div className="h-[3px] w-full" style={{ backgroundColor: "var(--rule)" }}>
-                      <div
-                        className="h-full"
-                        style={{
-                          width: `${Math.min(100, totalBudgetPct ?? 0)}%`,
-                          backgroundColor: "var(--accent)",
-                        }}
-                      />
-                    </div>
-                    <div className="font-mono-tech text-[9px] truncate" style={{ color: "var(--ink-faint)" }}>
-                      Cap {formatLedgerMoney(totalBudget, displayCurrency)}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="mt-2">
-                  <div className="text-[12px] font-light" style={{ color: "var(--ink-muted)" }}>
-                    No monthly cap set
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setBudgetModalOpen(true)}
-                    className="mt-1 font-mono-tech text-[10px] hover:underline cursor-pointer"
-                    style={{ color: "var(--accent)" }}
-                  >
-                    + Set Budget Cap
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Analytics Row: Category Breakdown + 6-Month Cashflow */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4">
-            <div
-              className="border rounded-[3px] p-4 space-y-3"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule)" }}
-            >
-              <div className="flex items-center justify-between font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-                <span>SPENDING BY CATEGORY</span>
-                <span>{formatMonthLabel(month, locale, city).toUpperCase()}</span>
-              </div>
-              {categoryStats.length === 0 ? (
-                <div className="py-6 text-center text-[12px] font-light" style={{ color: "var(--ink-muted)" }}>
-                  No expenses logged for this period yet.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {categoryStats.slice(0, 6).map((c) => {
-                    const overBudget = c.budget !== null && c.value > c.budget;
-                    const barPct =
-                      c.budget && c.budget > 0
-                        ? Math.min(100, Math.round((c.value / c.budget) * 100))
-                        : Math.max(4, c.sharePct);
-                    return (
-                      <div key={c.name} className="space-y-1">
-                        <div className="flex items-center justify-between text-[11.5px]">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCategoryFilter((prev) => (prev === c.name ? "all" : c.name))
-                            }
-                            className="hover:underline cursor-pointer truncate"
-                            style={{
-                              color:
-                                categoryFilter === c.name
-                                  ? "var(--accent)"
-                                  : "var(--ink-primary)",
-                            }}
-                          >
-                            {c.name}
-                          </button>
-                          <div className="font-mono-tech text-[10.5px] tabular-nums flex items-center gap-2 shrink-0">
-                            <span style={{ color: overBudget ? "var(--accent)" : "var(--ink-primary)" }}>
-                              {formatLedgerMoney(c.value, displayCurrency)}
-                            </span>
-                            {c.budget !== null ? (
-                              <span className="text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
-                                / {formatLedgerMoney(c.budget, displayCurrency)}
-                              </span>
-                            ) : (
-                              <span className="text-[9.5px] w-8 text-right" style={{ color: "var(--ink-faint)" }}>
-                                {c.sharePct}%
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="h-[4px] w-full rounded-[1px]" style={{ backgroundColor: "var(--rule)" }}>
-                          <div
-                            className="h-full rounded-[1px]"
-                            style={{
-                              width: `${barPct}%`,
-                              backgroundColor: overBudget ? "var(--accent)" : "var(--ink-secondary)",
-                              opacity: overBudget ? 1 : 0.72,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div
-              className="border rounded-[3px] p-4 flex flex-col justify-between"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule)" }}
-            >
-              <div className="flex items-center justify-between font-mono-tech text-[9.5px] tracking-[0.14em]" style={{ color: "var(--ink-faint)" }}>
-                <span>6-MONTH CASHFLOW</span>
-                <span className="flex items-center gap-2">
-                  <span style={{ color: "var(--ink-secondary)" }}>■ IN</span>
-                  <span style={{ color: "var(--accent)" }}>■ OUT</span>
-                </span>
-              </div>
-              <div className="h-[136px] flex items-end gap-3 pt-4">
-                {monthlyTrend.map((m) => {
-                  const inH = m.income > 0 ? Math.max(6, Math.round((m.income / maxTrend) * 100)) : 2;
-                  const outH = m.expense > 0 ? Math.max(6, Math.round((m.expense / maxTrend) * 100)) : 2;
-                  const active = m.ym === month;
-                  return (
-                    <button
-                      key={m.ym}
-                      type="button"
-                      onClick={() => setMonth(m.ym)}
-                      className="flex-1 h-full flex flex-col items-center justify-end gap-1.5 cursor-pointer"
-                      title={`${m.ym}\nIn: ${formatLedgerMoney(m.income, displayCurrency)}\nOut: ${formatLedgerMoney(m.expense, displayCurrency)}`}
-                    >
-                      <div className="w-full flex-1 flex items-end justify-center gap-1">
-                        <div
-                          className="w-[42%] rounded-t-[1px] transition-all"
-                          style={{
-                            height: `${inH}%`,
-                            backgroundColor: "var(--ink-secondary)",
-                            opacity: active ? 0.9 : 0.45,
-                          }}
-                        />
-                        <div
-                          className="w-[42%] rounded-t-[1px] transition-all"
-                          style={{
-                            height: `${outH}%`,
-                            backgroundColor: "var(--accent)",
-                            opacity: active ? 1 : 0.65,
-                          }}
-                        />
-                      </div>
-                      <span
-                        className="font-mono-tech text-[9px]"
-                        style={{ color: active ? "var(--accent)" : "var(--ink-faint)" }}
-                      >
-                        {m.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Inline Quick-Add Strip (Wallet Required!) */}
-          <form
+          <QuickAddBar
+            activeWallets={activeWallets}
+            qKind={qKind}
+            qWalletId={qWalletId}
+            qTransferToId={qTransferToId}
+            qTitle={qTitle}
+            qAmount={qAmount}
+            qCurrency={qCurrency}
+            qCategory={qCategory}
+            onCycleKind={cycleQuickKind}
+            onWalletChange={(nextId) => {
+              setQWalletId(nextId);
+              const w = activeWallets.find((it) => it.id === nextId);
+              if (w && sdk.regional.isCurrencyPreference(w.currency)) setQCurrency(w.currency);
+            }}
+            onTransferToChange={setQTransferToId}
+            onTitleChange={setQTitle}
+            onAmountChange={setQAmount}
+            onCurrencyChange={setQCurrency}
+            onCategoryChange={setQCategory}
             onSubmit={(e) => void handleQuickAdd(e)}
-            className="border rounded-[3px] p-2.5 flex flex-wrap items-center gap-2"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule-strong)" }}
-          >
-            <button
-              type="button"
-              onClick={cycleQuickKind}
-              className="h-8 px-2.5 border rounded-[2px] font-mono-tech text-[10px] cursor-pointer shrink-0 min-w-[94px]"
-              style={{
-                borderColor: qKind === "expense" ? "var(--accent)" : "var(--rule-strong)",
-                color: qKind === "expense" ? "var(--accent)" : "var(--ink-primary)",
-              }}
-              title="Click to switch: Expense / Income / Transfer"
-            >
-              {qKind === "expense"
-                ? "− EXPENSE"
-                : qKind === "income"
-                ? "+ INCOME"
-                : "⇄ TRANSFER"}
-            </button>
+          />
 
-            {/* Wallet Dropdown (required) */}
-            <Dropdown
-              variant="field"
-              fullWidth={false}
-              size="md"
-              value={qWalletId}
-              invalid={!qWalletId}
-              placeholder="No Wallet"
-              title="Wallet"
-              className="max-w-[160px]"
-              options={activeWallets.map((w) => ({
-                value: w.id,
-                label: `${w.name} (${w.currency})`,
-              }))}
-              onChange={(nextId) => {
-                setQWalletId(nextId);
-                const w = activeWallets.find((it) => it.id === nextId);
-                if (w && sdk.regional.isCurrencyPreference(w.currency)) setQCurrency(w.currency);
-              }}
-            />
-
-            {qKind === "transfer" && (
-              <>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--accent)" }} />
-                <Dropdown
-                  variant="field"
-                  fullWidth={false}
-                  size="md"
-                  value={qTransferToId}
-                  placeholder="Destination…"
-                  title="Destination Wallet"
-                  className="max-w-[160px]"
-                  options={activeWallets
-                    .filter((w) => w.id !== qWalletId)
-                    .map((w) => ({
-                      value: w.id,
-                      label: `${w.name} (${w.currency})`,
-                    }))}
-                  onChange={setQTransferToId}
-                />
-              </>
-            )}
-
-            <input
-              value={qTitle}
-              onChange={(e) => setQTitle(e.target.value)}
-              placeholder={
-                qKind === "transfer"
-                  ? "Transfer note (optional)…"
-                  : "Quick log title (e.g. Coffee, Top-up, Client Payment)…"
-              }
-              className="flex-1 min-w-[160px] h-8 px-2.5 border rounded-[2px] bg-transparent text-[12px] outline-none"
-              style={{ borderColor: "var(--rule)", color: "var(--ink-primary)" }}
-            />
-
-            <input
-              type="number"
-              step="any"
-              min="0"
-              value={qAmount}
-              onChange={(e) => setQAmount(e.target.value)}
-              placeholder="Amount"
-              className="w-[106px] h-8 px-2.5 border rounded-[2px] bg-transparent font-mono-tech text-[12px] text-right outline-none"
-              style={{ borderColor: "var(--rule)", color: "var(--ink-primary)" }}
-            />
-
-            <Dropdown
-              variant="field"
-              fullWidth={false}
-              size="md"
-              mono
-              value={qCurrency}
-              options={EXPENSE_CURRENCY_OPTIONS}
-              onChange={(v) => setQCurrency(v as ExpenseCurrency)}
-              ariaLabel="Quick add currency"
-            />
-
-            {qKind !== "transfer" && (
-              <Dropdown
-                variant="field"
-                fullWidth={false}
-                size="md"
-                value={qCategory}
-                className="max-w-[156px]"
-                options={(qKind === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => ({
-                  value: c,
-                  label: c,
-                }))}
-                onChange={setQCategory}
-                ariaLabel="Quick add category"
-              />
-            )}
-
-            <button
-              type="submit"
-              className="h-8 px-3 rounded-[2px] font-mono-tech text-[10px] cursor-pointer shrink-0"
-              style={{
-                backgroundColor: "var(--accent)",
-                color: "var(--accent-ink)",
-              }}
-            >
-              ADD
-            </button>
-          </form>
-
-          {/* Transactions Ledger Table */}
-          <div
-            className="border rounded-[3px] overflow-hidden"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--rule)" }}
-          >
-            {/* Table Filter Toolbar */}
-            <div
-              className="px-3.5 py-2 border-b flex flex-wrap items-center gap-2"
-              style={{ borderColor: "var(--rule)", backgroundColor: "var(--bg-canvas)" }}
-            >
-              <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
-                <Search className="w-3.5 h-3.5" style={{ color: "var(--ink-faint)" }} />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter title, wallet, vendor, tag, note…"
-                  className="flex-1 bg-transparent text-[11.5px] outline-none"
-                  style={{ color: "var(--ink-primary)" }}
-                />
-              </div>
-
-              <Dropdown
-                size="sm"
-                align="right"
-                value={walletFilter}
-                activeHighlight={walletFilter !== "all"}
-                options={[
-                  { value: "all", label: "All Wallets" },
-                  ...wallets.map((w) => ({
-                    value: w.id,
-                    label: `${w.name} (${w.currency})`,
-                  })),
-                ]}
-                onChange={setWalletFilter}
-                ariaLabel="Filter by wallet"
-              />
-
-              <Dropdown
-                size="sm"
-                align="right"
-                value={kindFilter}
-                activeHighlight={kindFilter !== "all"}
-                options={[
-                  { value: "all", label: "All Types" },
-                  { value: "expense", label: "Expenses Only" },
-                  { value: "income", label: "Income Only" },
-                  { value: "transfer", label: "Transfers Only" },
-                ]}
-                onChange={(v) => setKindFilter(v as "all" | ExpenseKind)}
-                ariaLabel="Filter by type"
-              />
-
-              <Dropdown
-                size="sm"
-                align="right"
-                value={categoryFilter}
-                activeHighlight={categoryFilter !== "all"}
-                options={[
-                  { value: "all", label: "All Categories" },
-                  ...[...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES, "Transfer"].map((c) => ({
-                    value: c,
-                    label: c,
-                  })),
-                ]}
-                onChange={setCategoryFilter}
-                ariaLabel="Filter by category"
-              />
-
-              <span className="font-mono-tech text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
-                {visibleEntries.length} ROWS
-              </span>
-            </div>
-
-            {visibleEntries.length === 0 ? (
-              <div className="py-12 text-center space-y-1.5">
-                <Receipt className="w-5 h-5 mx-auto stroke-[1.2]" style={{ color: "var(--ink-faint)" }} />
-                <div className="text-[12.5px] font-light" style={{ color: "var(--ink-muted)" }}>
-                  No ledger entries match the current view.
-                </div>
-              </div>
-            ) : (
-              <div className="divide-y" style={{ borderColor: "var(--rule)" }}>
-                {visibleEntries.map((entry) => {
-                  const srcWallet = walletMap.get(entry.walletId);
-                  const dstWallet = entry.transferToWalletId
-                    ? walletMap.get(entry.transferToWalletId)
-                    : undefined;
-                  const normalized = convertLedgerAmount(
-                    entry.amount,
-                    entry.currency,
-                    displayCurrency,
-                    fxRates
-                  );
-                  const showConverted = entry.currency.toUpperCase() !== displayCurrency;
-
-                  return (
-                    <div
-                      key={entry.id}
-                      className="px-3.5 py-2.5 flex items-center gap-3 hover:bg-[var(--bg-hover)] group"
-                    >
-                      <span
-                        className="font-mono-tech text-[10.5px] tabular-nums w-[82px] shrink-0"
-                        style={{ color: "var(--ink-faint)" }}
-                      >
-                        {formatEntryDate(entry.date, locale, dateFormat)}
-                      </span>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[12.5px] font-medium truncate" style={{ color: "var(--ink-primary)" }}>
-                            {entry.title}
-                          </span>
-                          {/* Wallet Pill */}
-                          <span
-                            className="inline-flex items-center gap-1 font-mono-tech text-[9px] px-1.5 py-[1px] border rounded-[2px] shrink-0"
-                            style={{
-                              borderColor: "var(--rule-strong)",
-                              backgroundColor: "var(--bg-canvas)",
-                              color: "var(--ink-secondary)",
-                            }}
-                          >
-                            {entry.kind === "transfer" ? (
-                              <>
-                                <ArrowRightLeft className="w-2.5 h-2.5" style={{ color: "var(--accent)" }} />
-                                <span>
-                                  {srcWallet?.name ?? "Wallet"} → {dstWallet?.name ?? "Wallet"}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <WalletTypeIcon
-                                  type={srcWallet?.walletType ?? "other"}
-                                  className="w-2.5 h-2.5"
-                                />
-                                <span>{srcWallet?.name ?? entry.paymentMethod ?? "Unassigned"}</span>
-                              </>
-                            )}
-                          </span>
-                          {entry.vendor && (
-                            <span className="text-[11px] truncate" style={{ color: "var(--ink-muted)" }}>
-                              · {entry.vendor}
-                            </span>
-                          )}
-                          {entry.recurring && entry.recurring !== "none" && (
-                            <span
-                              className="inline-flex items-center gap-0.5 font-mono-tech text-[8.5px] uppercase px-1 py-[0.5px] border rounded-[2px] shrink-0"
-                              style={{ borderColor: "var(--rule)", color: "var(--ink-faint)" }}
-                            >
-                              <Repeat className="w-2.5 h-2.5" />
-                              {entry.recurring}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5 font-mono-tech text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
-                          <span>{entry.category}</span>
-                          <span>
-                            · {entry.workspaceId ? wsNameMap.get(entry.workspaceId) || "Workspace" : "Personal"}
-                          </span>
-                          {entry.tags.map((tg) => (
-                            <span
-                              key={tg}
-                              className="px-1 rounded-[2px]"
-                              style={{ backgroundColor: "var(--bg-active)", color: "var(--ink-muted)" }}
-                            >
-                              #{tg}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {entry.receiptPath && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenReceiptPath(entry.receiptPath, entry.receiptWorkspaceId || undefined)
-                          }
-                          className="h-6 px-2 border rounded-[2px] flex items-center gap-1 font-mono-tech text-[9.5px] hover:bg-[var(--bg-active)] cursor-pointer shrink-0"
-                          style={{ borderColor: "var(--rule)", color: "var(--ink-secondary)" }}
-                          title={`Open receipt: ${entry.receiptPath}`}
-                        >
-                          <Paperclip className="w-3 h-3" />
-                          <span>RECEIPT</span>
-                        </button>
-                      )}
-
-                      <div className="text-right shrink-0 min-w-[116px]">
-                        <div
-                          className="font-mono-tech text-[12px] tabular-nums"
-                          style={{
-                            color:
-                              entry.kind === "transfer"
-                                ? "var(--ink-secondary)"
-                                : entry.kind === "income"
-                                ? "var(--ink-primary)"
-                                : "var(--accent)",
-                          }}
-                        >
-                          {entry.kind === "transfer"
-                            ? "⇄ "
-                            : entry.kind === "income"
-                            ? "+"
-                            : "-"}
-                          {formatLedgerMoney(entry.amount, entry.currency)}
-                        </div>
-                        {showConverted && (
-                          <div className="font-mono-tech text-[9.5px] tabular-nums" style={{ color: "var(--ink-faint)" }}>
-                            ≈ {formatLedgerMoney(normalized, displayCurrency)}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingEntry(entry);
-                            setFormOpen(true);
-                          }}
-                          className="w-6 h-6 rounded-[2px] flex items-center justify-center hover:bg-[var(--bg-active)] cursor-pointer"
-                          style={{ color: "var(--ink-muted)" }}
-                          title="Edit"
-                        >
-                          <Edit3 className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void deleteExpense(entry.id).then(() => {
-                              showToast("Deleted");
-                              return reloadAll();
-                            })
-                          }
-                          className="w-6 h-6 rounded-[2px] flex items-center justify-center hover:bg-[var(--bg-active)] cursor-pointer"
-                          style={{ color: "var(--ink-faint)" }}
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <LedgerTable
+            visibleEntries={visibleEntries}
+            wallets={wallets}
+            walletMap={walletMap}
+            wsNameMap={wsNameMap}
+            search={search}
+            walletFilter={walletFilter}
+            kindFilter={kindFilter}
+            categoryFilter={categoryFilter}
+            displayCurrency={displayCurrency}
+            fxRates={fxRates}
+            locale={locale}
+            dateFormat={dateFormat}
+            onSearchChange={setSearch}
+            onWalletFilterChange={setWalletFilter}
+            onKindFilterChange={setKindFilter}
+            onCategoryFilterChange={setCategoryFilter}
+            onOpenReceiptPath={onOpenReceiptPath}
+            onEditEntry={(entry) => {
+              setEditingEntry(entry);
+              setFormOpen(true);
+            }}
+            onDeleteEntry={(id) =>
+              void deleteExpense(id).then(() => {
+                showToast("Deleted");
+                return reloadAll();
+              })
+            }
+          />
         </div>
       </div>
 
-      {/* Add / Edit Transaction Modal */}
       {formOpen && (
         <ExpenseFormModal
           t={t}
@@ -1472,7 +730,6 @@ export function ExpensesPane({
         />
       )}
 
-      {/* Wallet Manager Modal */}
       {walletModalOpen && (
         <WalletManagerModal
           wallets={wallets}
@@ -1498,7 +755,6 @@ export function ExpensesPane({
         />
       )}
 
-      {/* Budgets Modal */}
       {budgetModalOpen && (
         <BudgetModal
           scope={resolvedScopeKey}

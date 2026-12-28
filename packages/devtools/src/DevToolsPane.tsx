@@ -17,108 +17,8 @@ const { Button, Input, SegmentedButton, Textarea } = getAtervesSdk().ui;
 
 type ToolTab = "json-yaml" | "regex" | "encode-jwt" | "id-hash" | "timestamp";
 
-function generateUuidV7(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  const now = BigInt(Date.now());
-  bytes[0] = Number((now >> 40n) & 0xffn);
-  bytes[1] = Number((now >> 32n) & 0xffn);
-  bytes[2] = Number((now >> 24n) & 0xffn);
-  bytes[3] = Number((now >> 16n) & 0xffn);
-  bytes[4] = Number((now >> 8n) & 0xffn);
-  bytes[5] = Number(now & 0xffn);
-  bytes[6] = (bytes[6] & 0x0f) | 0x70;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-async function digestHex(algo: "SHA-1" | "SHA-256" | "SHA-512", text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const buf = await crypto.subtle.digest(algo, data);
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function decodeJwt(token: string) {
-  const parts = token.trim().split(".");
-  if (parts.length < 2) return null;
-  const b64Decode = (s: string) => {
-    const pad = s.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = pad + "=".repeat((4 - (pad.length % 4)) % 4);
-    return decodeURIComponent(escape(atob(padded)));
-  };
-  try {
-    const header = JSON.parse(b64Decode(parts[0]));
-    const payload = JSON.parse(b64Decode(parts[1]));
-    return { header, payload, signature: parts[2] ?? "" };
-  } catch {
-    return null;
-  }
-}
-
-function JsonTreeNode({
-  name,
-  value,
-  path,
-  onCopyPath,
-}: {
-  name: string;
-  value: unknown;
-  path: string;
-  onCopyPath: (p: string) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  const isObj = value !== null && typeof value === "object";
-  if (!isObj) {
-    return (
-      <div className="flex items-center gap-2 py-0.5 pl-4 font-mono-tech text-[11px] hover:bg-[var(--bg-hover)]">
-        <button
-          type="button"
-          onClick={() => onCopyPath(path)}
-          className="cursor-pointer hover:underline"
-          style={{ color: "var(--ink-secondary)" }}
-          title={`Copy path: ${path}`}
-        >
-          {name}:
-        </button>
-        <span style={{ color: typeof value === "string" ? "#22a06b" : "var(--accent)" }}>
-          {JSON.stringify(value)}
-        </span>
-      </div>
-    );
-  }
-
-  const entries = Array.isArray(value)
-    ? value.map((v, i) => [String(i), v] as const)
-    : Object.entries(value as Record<string, unknown>);
-
-  return (
-    <div className="pl-3">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 py-0.5 font-mono-tech text-[11px] hover:bg-[var(--bg-hover)] cursor-pointer"
-        style={{ color: "var(--ink-primary)" }}
-      >
-        <span style={{ color: "var(--ink-faint)" }}>{open ? "▾" : "▸"}</span>
-        <span>{name}</span>
-        <span style={{ color: "var(--ink-faint)" }}>
-          {Array.isArray(value) ? `[${entries.length}]` : `{${entries.length}}`}
-        </span>
-      </button>
-      {open &&
-        entries.map(([k, v]) => (
-          <JsonTreeNode
-            key={k}
-            name={k}
-            value={v}
-            path={Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k}
-            onCopyPath={onCopyPath}
-          />
-        ))}
-    </div>
-  );
-}
+import { decodeJwt, digestHex, generateUuidV7 } from "./helpers";
+import { JsonTreeNode } from "./JsonTreeNode";
 
 export function DevToolsPane({ t: _t }: { t?: Dictionary }) {
   const [tool, setTool] = useState<ToolTab>("json-yaml");
@@ -688,3 +588,4 @@ export function DevToolsPane({ t: _t }: { t?: Dictionary }) {
     </div>
   );
 }
+

@@ -33,6 +33,7 @@ const repoRoot = path.resolve(__dirname, "..");
 const distDir = path.join(repoRoot, "dist");
 const archiveRoot = path.join(distDir, "packages");
 const registryOutPath = path.join(distDir, "registry.json");
+const historyOutPath = path.join(distDir, "history.json");
 const prevLivePath = path.join(distDir, ".prev-live-registry.json");
 
 const CDN_PLUGINS_BASE = "https://cdn.aterves.kurzagin.com/plugins";
@@ -199,6 +200,61 @@ async function fetchLiveRegistry() {
   }
 }
 
+async function fetchLiveHistory() {
+  try {
+    const resp = await fetch(`${CDN_PLUGINS_BASE}/history.json`, {
+      headers: { "Cache-Control": "no-cache" },
+    });
+    if (!resp.ok) return null;
+    const doc = await resp.json();
+    if (!doc || typeof doc.plugins !== "object") return null;
+    return doc;
+  } catch {
+    return null;
+  }
+}
+
+function mergeHistoryDocument(liveHistory, nextDoc) {
+  const plugins = {};
+  if (liveHistory?.plugins && typeof liveHistory.plugins === "object") {
+    for (const [id, list] of Object.entries(liveHistory.plugins)) {
+      if (Array.isArray(list)) plugins[id] = [...list];
+    }
+  }
+
+  for (const entry of nextDoc.plugins) {
+    const existing = plugins[entry.id] || [];
+    const matchingLog = Array.isArray(entry.changelog)
+      ? entry.changelog.find((c) => c.version === entry.version) || null
+      : null;
+
+    const record = {
+      version: entry.version,
+      date: entry.updatedAt || nextDoc.generatedAt,
+      apiVersion: entry.apiVersion,
+      minAppVersion: entry.minAppVersion || "",
+      downloadUrl: entry.downloadUrl,
+      size: entry.size,
+      sha256: entry.sha256,
+      changelog: matchingLog,
+    };
+
+    const idx = existing.findIndex((item) => item.version === entry.version);
+    if (idx >= 0) {
+      existing[idx] = record;
+    } else {
+      existing.unshift(record);
+    }
+    plugins[entry.id] = existing;
+  }
+
+  return {
+    schemaVersion: 1,
+    generatedAt: nextDoc.generatedAt,
+    plugins,
+  };
+}
+
 async function main() {
   if (!skipBuild) {
     console.log("\n[1/4] Building all plugins...");
@@ -225,6 +281,11 @@ async function main() {
 
   const nextDoc = JSON.parse(fs.readFileSync(registryOutPath, "utf8"));
   const liveById = new Map((liveDoc?.plugins || []).map((p) => [p.id, p]));
+
+  const liveHistory = await fetchLiveHistory();
+  const nextHistory = mergeHistoryDocument(liveHistory, nextDoc);
+  fs.writeFileSync(historyOutPath, `${JSON.stringify(nextHistory, null, 2)}\n`, "utf8");
+  console.log(`  wrote ${path.relative(repoRoot, historyOutPath)} (${Object.keys(nextHistory.plugins).length} plugins)`);
 
   if (!skipUpload) {
     console.log("\n[4/4] Uploading to Cloudflare R2...");
@@ -259,6 +320,13 @@ async function main() {
       filePath: registryOutPath,
       contentType: "application/json",
       cacheControl: "public, max-age=60",
+    });
+
+    await uploadToR2({
+      key: "plugins/history.json",
+      filePath: historyOutPath,
+      contentType: "application/json",
+      cacheControl: "public, max-age=300",
     });
   } else {
     console.log("\n[4/4] Skipping R2 upload (--skip-upload)");

@@ -1,0 +1,22 @@
+Third-Party Notices for aterves.torrent
+=======================================
+
+This plugin bundles a standalone sidecar binary (`bin/aterves-torrentd.exe`).
+The following primary third-party components are compiled into the sidecar:
+
+- librqbit v8.1.1 (https://github.com/ikatson/rqbit)
+  License: Apache-2.0
+
+- tokio (https://github.com/tokio-rs/tokio)
+  License: MIT
+
+- serde (https://github.com/serde-rs/serde)
+  License: MIT OR Apache-2.0
+
+- serde_json (https://github.com/serde-rs/json)
+  License: MIT OR Apache-2.0
+
+Transitive Rust dependencies are licensed under permissive licenses
+(Apache-2.0, MIT, BSD-2/3-Clause, ISC, Zlib, or Unicode-3.0). Full license
+texts for individual crates are available in their respective upstream
+repositories listed above.

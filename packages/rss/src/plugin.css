@@ -1,0 +1,52 @@
+.aterves-rss-body p {
+  margin-bottom: 0.9rem;
+}
+
+.aterves-rss-body h1,
+.aterves-rss-body h2,
+.aterves-rss-body h3,
+.aterves-rss-body h4 {
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.aterves-rss-body a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.aterves-rss-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.375rem;
+  margin: 0.75rem 0;
+}
+
+.aterves-rss-body pre,
+.aterves-rss-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.aterves-rss-body pre {
+  background: var(--bg-surface);
+  border: 1px solid var(--rule);
+  border-radius: 0.375rem;
+  padding: 0.75rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.aterves-rss-body blockquote {
+  border-left: 2px solid var(--accent);
+  padding-left: 0.9rem;
+  color: var(--ink-secondary);
+  margin: 0.75rem 0;
+}
+
+.aterves-rss-body ul,
+.aterves-rss-body ol {
+  padding-left: 1.4rem;
+  margin-bottom: 0.9rem;
+}

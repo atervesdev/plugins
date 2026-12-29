@@ -1,6 +1,7 @@
 # Dependencies & build outputs
 node_modules/
 dist/
+packages/*/sidecar/target/
 
 # Logs & OS files
 *.log

@@ -329,6 +329,14 @@ export interface AtervesPlugin {
   shortcutDocs?: PluginShortcutDoc[];
   aiTools?: PluginAiToolDefinition[];
   homeWidgets?: PluginHomeWidget[];
+  protocolHandlers?: string[];
+  fileHandlers?: string[];
+  onExternalOpen?: (
+    payload:
+      | { kind: "uri"; scheme: string; value: string }
+      | { kind: "file"; ext: string; path: string },
+    ctx: ModuleRuntimeContext
+  ) => void | Promise<void>;
   searchProvider?: (
     query: string,
     opts: { activeWorkspaceId: string; scopeAll: boolean }
@@ -601,6 +609,12 @@ export interface SectionLabelProps {
   className?: string;
 }
 
+export interface OsAssociationStatus {
+  magnetRegistered: boolean;
+  torrentRegistered: boolean;
+  supported: boolean;
+}
+
 export interface AtervesHostSdk {
   apiVersion: 1;
   React: typeof React;
@@ -793,6 +807,40 @@ export interface AtervesHostSdk {
     clear: (pluginId: string) => void;
   };
   events: PluginEventBus;
+  sidecar: {
+    start: (pluginId: string, name: string, args?: string[]) => Promise<void>;
+    send: (pluginId: string, name: string, line: string) => Promise<void>;
+    stop: (pluginId: string, name: string) => Promise<void>;
+    onEvent: (
+      pluginId: string,
+      name: string,
+      handler: (ev: {
+        pluginId: string;
+        sidecar: string;
+        kind: "stdout" | "stderr" | "exit" | "error";
+        line?: string;
+        exitCode?: number;
+        message?: string;
+      }) => void
+    ) => () => void;
+  };
+  os: {
+    getAssociationStatus: () => Promise<{
+      magnetRegistered: boolean;
+      torrentRegistered: boolean;
+      supported: boolean;
+    }>;
+    setMagnetAssociation: (enabled: boolean) => Promise<{
+      magnetRegistered: boolean;
+      torrentRegistered: boolean;
+      supported: boolean;
+    }>;
+    setTorrentAssociation: (enabled: boolean) => Promise<{
+      magnetRegistered: boolean;
+      torrentRegistered: boolean;
+      supported: boolean;
+    }>;
+  };
   createPluginStorage: (pluginId: string) => {
     get: <T = unknown>(key: string) => Promise<T | null>;
     set: (key: string, value: unknown) => Promise<void>;
@@ -805,6 +853,14 @@ export interface AtervesHostSdk {
     writeBytes: (relPath: string, data: Uint8Array) => Promise<void>;
     remove: (relPath: string) => Promise<void>;
     list: (relDir?: string) => Promise<string[]>;
+  };
+  createPluginDir: (pluginId: string) => {
+    getRoot: () => Promise<string>;
+    listDir: (relDir?: string) => Promise<PluginDirEntry[]>;
+    stat: (relPath: string) => Promise<PluginPathStat>;
+    mkdir: (relDir: string) => Promise<string>;
+    move: (fromRel: string, toRel: string) => Promise<void>;
+    pickCustomRoot: (title?: string) => Promise<string | null>;
   };
   createPluginDb: (pluginId: string) => {
     execute: (sql: string, params?: unknown[]) => Promise<PluginDbExecResult>;

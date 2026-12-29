@@ -127,15 +127,28 @@ function buildPluginCss(pkgDir, outCssPath) {
   }
 }
 
+function walkFilesRecursive(dir, baseDir = dir) {
+  const out = [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...walkFilesRecursive(full, baseDir));
+    } else if (entry.isFile()) {
+      const rel = path.relative(baseDir, full).replace(/\\/g, "/");
+      out.push({ full, rel });
+    }
+  }
+  return out;
+}
+
 async function createDeterministicArchive(unpackedDir, archivePath) {
   const zip = new JSZip();
-  const files = fs.readdirSync(unpackedDir).sort();
+  const files = walkFilesRecursive(unpackedDir);
   const fixedDate = new Date("2026-01-01T00:00:00.000Z");
 
-  for (const name of files) {
-    const full = path.join(unpackedDir, name);
-    if (!fs.statSync(full).isFile()) continue;
-    zip.file(name, fs.readFileSync(full), {
+  for (const { full, rel } of files) {
+    zip.file(rel, fs.readFileSync(full), {
       date: fixedDate,
       compression: "DEFLATE",
       compressionOptions: { level: 9 },
@@ -205,6 +218,20 @@ async function main() {
 
     const outCssPath = path.join(outDir, manifest.styles || "style.css");
     buildPluginCss(pkgDir, outCssPath);
+
+    // Copy optional bundled sidecar binaries (`packages/<folder>/bin/`) into unpacked output
+    const srcBinDir = path.join(pkgDir, "bin");
+    if (fs.existsSync(srcBinDir) && fs.statSync(srcBinDir).isDirectory()) {
+      fs.cpSync(srcBinDir, path.join(outDir, "bin"), { recursive: true });
+    }
+
+    // Copy per-plugin license and third-party notice files into the package archive
+    for (const legalFile of ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.txt"]) {
+      const srcLegal = path.join(pkgDir, legalFile);
+      if (fs.existsSync(srcLegal) && fs.statSync(srcLegal).isFile()) {
+        fs.copyFileSync(srcLegal, path.join(outDir, legalFile));
+      }
+    }
 
     const emittedManifest = {
       ...manifest,

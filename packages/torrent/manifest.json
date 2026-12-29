@@ -1,0 +1,30 @@
+{
+  "id": "aterves.torrent",
+  "name": "Torrent Manager",
+  "jpName": "トレント管理",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.1.0-alpha.5",
+  "author": "Aterves",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/atervesdev/plugins/tree/main/packages/torrent",
+  "description": "Self-contained torrent & magnet manager with bundled sidecar engine, category folder grouping under Plugins/Torrent, seeding/rematching, and OS magnet:/.torrent routing.",
+  "entry": "index.js",
+  "styles": "style.css",
+  "icon": "download",
+  "category": "studio",
+  "starter": false,
+  "managedDirName": "Torrent",
+  "sidecars": {
+    "torrentd": "bin/aterves-torrentd.exe"
+  },
+  "permissions": [
+    "storage:sqlite",
+    "storage:kv",
+    "fs:plugin-dir",
+    "process:sidecar",
+    "dialogs:file-io",
+    "jobs:progress",
+    "shell:open-external"
+  ]
+}

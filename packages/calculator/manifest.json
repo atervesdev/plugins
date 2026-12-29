@@ -1,8 +1,8 @@
 {
   "id": "aterves.calculator",
   "name": "Calculator",
-  "jpName": "é›»å“",
-  "version": "1.0.0",
+  "jpName": "電卓",
+  "version": "1.0.1",
   "apiVersion": 1,
   "minAppVersion": "0.1.0-alpha.1",
   "author": "Aterves",

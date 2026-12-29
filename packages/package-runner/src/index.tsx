@@ -90,7 +90,7 @@ function PkgStatusPill({
         backgroundColor: open ? "var(--bg-active)" : "transparent",
         color: status.missingNodeModules ? "#d97706" : "var(--ink-secondary)",
       }}
-      title={`${status.projectName || "package.json"} (${pm}) Â· ${status.scripts.length} script(s)`}
+      title={`${status.projectName || "package.json"} (${pm}) · ${status.scripts.length} script(s)`}
     >
       <Package
         className="w-3 h-3 stroke-[1.5] shrink-0"
@@ -103,7 +103,7 @@ function PkgStatusPill({
       <span className="uppercase">{pm}</span>
       {status.scripts.length > 0 && (
         <span style={{ color: "var(--ink-faint)" }}>
-          Â· {status.scripts.length}
+          · {status.scripts.length}
         </span>
       )}
       {status.missingNodeModules && (
@@ -178,8 +178,8 @@ export default sdk.definePlugin({
   code: "PLG.PKGRUN",
   apiVersion: 1,
   name: "Package Runner",
-  jpName: "å®Ÿè¡Œãƒ»ãƒ‘ãƒƒã‚±ãƒ¼ã‚¸",
-  version: "1.0.0",
+  jpName: "実行・パッケージ",
+  version: "1.0.1",
   author: "Aterves",
   category: "workspace",
   order: 10,
@@ -250,7 +250,7 @@ export default sdk.definePlugin({
       ...status.scripts.slice(0, 12).map((s) => ({
         id: `script:${s.name}`,
         label: `Run Script: ${s.name}`,
-        subLabel: `${pm} run ${s.name} Â· ${s.command}`,
+        subLabel: `${pm} run ${s.name} · ${s.command}`,
         keywords: ["script", "run", pm, s.name, s.command],
         badge: "RUN",
         run: () =>

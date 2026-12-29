@@ -9,8 +9,8 @@ export default sdk.definePlugin({
   code: "PLG.STORAGE",
   apiVersion: 1,
   name: "Storage & Duplicates",
-  jpName: "å®¹é‡è§£æžãƒ»é‡è¤‡æ¤œå‡º",
-  version: "1.0.0",
+  jpName: "容量解析・重複検出",
+  version: "1.0.1",
   author: "Aterves",
   category: "workspace",
   order: 65,
@@ -18,7 +18,7 @@ export default sdk.definePlugin({
 
   tab: {
     title: "Storage",
-    jpTitle: "å®¹é‡è§£æž",
+    jpTitle: "容量解析",
     icon: "hard-drive",
     singleton: true,
   },
@@ -26,7 +26,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "tools",
     label: "Storage",
-    jpLabel: "å®¹é‡è§£æž",
+    jpLabel: "容量解析",
     icon: "hard-drive",
     order: 65,
   },
@@ -53,7 +53,7 @@ export default sdk.definePlugin({
         "sha256",
         "cleanup",
         "space",
-        "å®¹é‡",
+        "容量",
       ],
       badge: "DISK",
       run: () => ctx.openPluginTab(PLUGIN_ID),

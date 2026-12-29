@@ -1,8 +1,8 @@
 {
   "id": "aterves.media",
   "name": "FFmpeg Media Studio",
-  "jpName": "æ˜ åƒåœ§ç¸®ãƒ»å¤‰æ›",
-  "version": "1.0.0",
+  "jpName": "映像圧縮・変換",
+  "version": "1.0.1",
   "apiVersion": 1,
   "minAppVersion": "0.1.0-alpha.1",
   "author": "Aterves",

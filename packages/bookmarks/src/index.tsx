@@ -9,8 +9,8 @@ export default sdk.definePlugin({
   code: "PLG.BOOKMARKS",
   apiVersion: 1,
   name: "Reference Bookmarks",
-  jpName: "æ žãƒ»ã‚¯ãƒªãƒƒãƒ—",
-  version: "1.0.0",
+  jpName: "栞・クリップ",
+  version: "1.0.1",
   author: "Aterves",
   category: "studio",
   order: 75,
@@ -18,7 +18,7 @@ export default sdk.definePlugin({
 
   tab: {
     title: "Bookmarks",
-    jpTitle: "æ žãƒ»ã‚¯ãƒªãƒƒãƒ—",
+    jpTitle: "栞・クリップ",
     icon: "bookmark",
     singleton: true,
   },
@@ -26,7 +26,7 @@ export default sdk.definePlugin({
   sidebar: {
     section: "tools",
     label: "Bookmarks",
-    jpLabel: "æ žãƒ»ã‚¯ãƒªãƒƒãƒ—",
+    jpLabel: "栞・クリップ",
     icon: "bookmark",
     order: 75,
   },
@@ -43,7 +43,7 @@ export default sdk.definePlugin({
     {
       id: "open",
       label: "Open Reference Bookmarks & Clippings",
-      keywords: ["bookmarks", "clip", "web", "links", "references", "markdown", "æ ž"],
+      keywords: ["bookmarks", "clip", "web", "links", "references", "markdown", "栞"],
       badge: "CLIP",
       run: () => ctx.openPluginTab(PLUGIN_ID),
     },

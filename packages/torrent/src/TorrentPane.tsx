@@ -2,9 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Download,
+  ExternalLink,
+  File as FileIcon,
   FilePlus2,
+  Folder,
+  FolderOpen,
   FolderSearch,
   Magnet,
   Pause,
@@ -13,7 +18,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { getAtervesSdk } from "@aterves/plugin-sdk";
+import { getAtervesSdk, type PluginDirEntry } from "@aterves/plugin-sdk";
 import {
   PLUGIN_ID,
   addMagnetTorrent,
@@ -21,6 +26,7 @@ import {
   ensureSidecarRunning,
   formatBytes,
   getDefaultDownloadRoot,
+  getPluginDir,
   getSidecarRuntimeState,
   listTorrents,
   relinkTorrentFolder,
@@ -37,14 +43,60 @@ export function TorrentPane() {
 
   const [torrents, setTorrents] = useState<TorrentItem[]>([]);
   const [downloadRoot, setDownloadRoot] = useState("Plugins/Torrent");
+  const [viewMode, setViewMode] = useState<"torrents" | "files">("torrents");
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sidecarState, setSidecarState] = useState(() => getSidecarRuntimeState());
+
+  const [browsePath, setBrowsePath] = useState("");
+  const [browseEntries, setBrowseEntries] = useState<PluginDirEntry[]>([]);
+  const [browsing, setBrowsing] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [magnetInput, setMagnetInput] = useState("");
   const [categoryInput, setCategoryInput] = useState<string>("General");
   const [adding, setAdding] = useState(false);
+
+  const loadFiles = useCallback(async (relDir: string) => {
+    setBrowsing(true);
+    try {
+      const list = await getPluginDir().listDir(relDir || undefined);
+      setBrowseEntries(list);
+    } catch (err) {
+      setBrowseEntries([]);
+      sdk.notifications.error("Failed to list folder", err, { source: PLUGIN_ID });
+    } finally {
+      setBrowsing(false);
+    }
+  }, [sdk.notifications]);
+
+  useEffect(() => {
+    if (viewMode === "files") {
+      void loadFiles(browsePath);
+    }
+  }, [viewMode, browsePath, loadFiles]);
+
+  const handleOpenPath = async (relPath?: string) => {
+    try {
+      await getPluginDir().open(relPath);
+    } catch (err) {
+      sdk.notifications.error("Failed to open", err, { source: PLUGIN_ID });
+    }
+  };
+
+  const handleRevealPath = async (relPath?: string) => {
+    try {
+      await getPluginDir().reveal(relPath);
+    } catch (err) {
+      sdk.notifications.error("Failed to reveal in Explorer", err, { source: PLUGIN_ID });
+    }
+  };
+
+  const handleBrowseUp = () => {
+    const parts = browsePath.split("/").filter(Boolean);
+    parts.pop();
+    setBrowsePath(parts.join("/"));
+  };
 
   const load = useCallback(async () => {
     const [list, root] = await Promise.all([
@@ -119,7 +171,7 @@ export function TorrentPane() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       {/* Header Toolbar */}
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--bg-surface)] px-4 py-2.5">
         <div className="flex items-center gap-2">
@@ -130,9 +182,14 @@ export function TorrentPane() {
           <Badge tone={sidecarState.running ? "accent" : "neutral"} mono>
             {sidecarState.running ? "ENGINE READY" : "ENGINE OFFLINE"}
           </Badge>
-          <span className="hidden font-mono text-[10px] text-[var(--ink-secondary)] md:inline">
+          <button
+            type="button"
+            onClick={() => void handleRevealPath()}
+            title="Open download folder in Explorer"
+            className="hidden border-0 bg-transparent font-mono text-[10px] text-[var(--ink-secondary)] hover:text-[var(--accent)] md:inline"
+          >
             {downloadRoot}
-          </span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -157,60 +214,177 @@ export function TorrentPane() {
         </div>
       </header>
 
-      {/* Sidecar notice if binary not yet built */}
-      {!sidecarState.running && sidecarState.error && (
+      {/* Sidecar notice if binary not yet built or runtime error occurred */}
+      {sidecarState.error && (
         <div className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-[11px] text-amber-200">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
-            Bundled sidecar unavailable: {sidecarState.error}
+            {sidecarState.running ? sidecarState.error : `Bundled sidecar unavailable: ${sidecarState.error}`}
           </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="ml-auto shrink-0"
-            onClick={() => void ensureSidecarRunning().then(() => setSidecarState(getSidecarRuntimeState()))}
-          >
-            <RefreshCw className="mr-1 h-3 w-3" />
-            Retry
-          </Button>
+          {!sidecarState.running && (
+            <Button
+              variant="ghost"
+              size="xs"
+              className="ml-auto shrink-0"
+              onClick={() => void ensureSidecarRunning().then(() => setSidecarState(getSidecarRuntimeState()))}
+            >
+              <RefreshCw className="mr-1 h-3 w-3" />
+              Retry
+            </Button>
+          )}
         </div>
       )}
 
       {/* Filter Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-2">
         <div className="flex flex-wrap items-center gap-1">
-          {["all", "active", "seeding", "paused"].map((st) => (
-            <SegmentedButton
-              key={st}
-              active={statusFilter === st}
+          <SegmentedButton
+            active={viewMode === "torrents"}
+            size="xs"
+            onClick={() => setViewMode("torrents")}
+          >
+            TORRENTS
+          </SegmentedButton>
+          <SegmentedButton
+            active={viewMode === "files"}
+            size="xs"
+            onClick={() => setViewMode("files")}
+          >
+            FILES
+          </SegmentedButton>
+          {viewMode === "torrents" && (
+            <>
+              <span className="mx-1 h-3.5 w-px bg-[var(--rule)]" />
+              {["all", "active", "seeding", "paused"].map((st) => (
+                <SegmentedButton
+                  key={st}
+                  active={statusFilter === st}
+                  size="xs"
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {st.toUpperCase()}
+                </SegmentedButton>
+              ))}
+            </>
+          )}
+        </div>
+        {viewMode === "torrents" ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded border-0 px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                  categoryFilter === cat
+                    ? "bg-[var(--accent)]/20 text-[var(--accent)]"
+                    : "bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
               size="xs"
-              onClick={() => setStatusFilter(st)}
+              disabled={!browsePath}
+              onClick={handleBrowseUp}
+              title="Up one folder"
             >
-              {st.toUpperCase()}
-            </SegmentedButton>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`rounded px-2 py-0.5 font-mono text-[10px] transition-colors ${
-                categoryFilter === cat
-                  ? "bg-[var(--accent)]/20 text-[var(--accent)]"
-                  : "text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]"
-              }`}
+              <ArrowLeft className="h-3.5 w-3.5" />
+            </Button>
+            <span className="max-w-xs truncate font-mono text-[10px] text-[var(--ink-secondary)]">
+              Plugins/Torrent{browsePath ? `/${browsePath}` : ""}
+            </span>
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={browsing}
+              onClick={() => void loadFiles(browsePath)}
+              title="Refresh folder"
             >
-              {cat}
-            </button>
-          ))}
-        </div>
+              <RefreshCw className={browsing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => void handleRevealPath(browsePath || undefined)}
+            >
+              <FolderOpen className="mr-1 h-3 w-3 shrink-0" />
+              Explorer
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Torrent List */}
+      {/* Main Content */}
       <div className="flex-1 overflow-y-auto p-4">
-        {filtered.length === 0 ? (
+        {viewMode === "files" ? (
+          browseEntries.length === 0 ? (
+            <div className="flex w-full flex-1 flex-col items-center justify-center gap-2 py-16 text-center text-xs text-[var(--ink-secondary)]">
+              <Folder className="h-8 w-8 opacity-30" />
+              <span>{browsing ? "Loading files..." : "This folder is empty."}</span>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded border border-[var(--rule)] bg-[var(--bg-surface)]">
+              {browseEntries.map((entry) => (
+                <div
+                  key={entry.relPath}
+                  onDoubleClick={() => {
+                    if (entry.isDir) setBrowsePath(entry.relPath);
+                    else void handleOpenPath(entry.relPath);
+                  }}
+                  className="flex items-center justify-between gap-3 border-b border-solid border-[var(--rule)] px-3 py-2 text-xs last:border-b-0 hover:bg-[var(--bg-canvas)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (entry.isDir) setBrowsePath(entry.relPath);
+                      else void handleOpenPath(entry.relPath);
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-2 border-0 bg-transparent p-0 text-left text-[var(--ink-primary)]"
+                  >
+                    {entry.isDir ? (
+                      <Folder className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                    ) : (
+                      <FileIcon className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+                    )}
+                    <span className="truncate">{entry.name}</span>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!entry.isDir && (
+                      <span className="font-mono text-[10px] text-[var(--ink-secondary)]">
+                        {formatBytes(entry.sizeBytes)}
+                      </span>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      title={entry.isDir ? "Open folder" : "Open with default app"}
+                      onClick={() => {
+                        if (entry.isDir) setBrowsePath(entry.relPath);
+                        else void handleOpenPath(entry.relPath);
+                      }}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      title="Reveal in Windows Explorer"
+                      onClick={() => void handleRevealPath(entry.relPath)}
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : filtered.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-xs text-[var(--ink-secondary)]">
             <Magnet className="h-8 w-8 opacity-30" />
             <span>No torrents yet. Paste a magnet link, pick a .torrent file, or click a magnet link in your browser.</span>
@@ -261,6 +435,17 @@ export function TorrentPane() {
                       <Button
                         variant="ghost"
                         size="xs"
+                        title="Browse files in folder"
+                        onClick={() => {
+                          setBrowsePath(t.category || "");
+                          setViewMode("files");
+                        }}
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="xs"
                         title="Relink / Rematch existing files for seeding"
                         onClick={() => void relinkTorrentFolder(t)}
                       >
@@ -291,6 +476,11 @@ export function TorrentPane() {
                       ↓ {formatBytes(t.downBps)}/s · ↑ {formatBytes(t.upBps)}/s · {t.peers} peer(s)
                     </span>
                   </div>
+                  {t.error && (
+                    <div className="mt-1.5 break-words rounded border border-red-500/30 bg-red-500/10 px-2 py-1 font-mono text-[10px] text-red-300">
+                      {t.error}
+                    </div>
+                  )}
                 </div>
               );
             })}

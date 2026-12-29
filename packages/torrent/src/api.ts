@@ -52,6 +52,7 @@ interface TorrentRow extends Record<string, unknown> {
 
 interface SidecarSnapshot {
   type?: string;
+  message?: string;
   torrents?: Array<{
     infoHash: string;
     name?: string;
@@ -70,6 +71,7 @@ interface SidecarSnapshot {
 
 let schemaReady: Promise<void> | null = null;
 let sidecarStarted = false;
+let sidecarStartPromise: Promise<boolean> | null = null;
 let sidecarError = "";
 let unsubSidecar: (() => void) | null = null;
 
@@ -139,6 +141,18 @@ async function ensureSchema(): Promise<void> {
       await db.execute(
         `CREATE INDEX IF NOT EXISTS idx_torrents_status_added ON torrents(status, added_at DESC)`
       );
+      // Migrate legacy 32-char Base32 info_hash rows (e.g. SubsPlease magnets) to 40-char hex.
+      const legacyRows = await db.query<{ id: string; info_hash: string }>(
+        `SELECT id, info_hash FROM torrents WHERE length(info_hash) = 32`
+      );
+      for (const row of legacyRows) {
+        const hex = normalizeInfoHash(String(row.info_hash));
+        if (hex && hex !== row.info_hash && /^[0-9a-f]{40}$/.test(hex)) {
+          await db
+            .execute(`UPDATE OR IGNORE torrents SET info_hash = ?1 WHERE id = ?2`, [hex, row.id])
+            .catch(() => undefined);
+        }
+      }
     })().catch((err) => {
       schemaReady = null;
       throw err;
@@ -147,9 +161,40 @@ async function ensureSchema(): Promise<void> {
   await schemaReady;
 }
 
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function base32ToHex(input: string): string | null {
+  const clean = input.replace(/=+$/g, "").toUpperCase();
+  if (clean.length !== 32) return null;
+  let bits = 0;
+  let value = 0;
+  let hex = "";
+  for (let i = 0; i < clean.length; i += 1) {
+    const idx = BASE32_ALPHABET.indexOf(clean[i]);
+    if (idx === -1) return null;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      hex += ((value >> bits) & 0xff).toString(16).padStart(2, "0");
+    }
+  }
+  return hex.length === 40 ? hex : null;
+}
+
+export function normalizeInfoHash(raw: string): string {
+  const trimmed = raw.trim().toLowerCase();
+  if (/^[0-9a-f]{40}$/.test(trimmed)) return trimmed;
+  if (trimmed.length === 32) {
+    const decoded = base32ToHex(trimmed);
+    if (decoded) return decoded;
+  }
+  return trimmed;
+}
+
 export function extractInfoHashFromMagnet(magnet: string): string {
   const match = magnet.match(/xt=urn:btih:([a-zA-Z0-9]+)/i);
-  return match ? match[1].toLowerCase() : "";
+  return match ? normalizeInfoHash(match[1]) : "";
 }
 
 export function extractDisplayNameFromMagnet(magnet: string): string {
@@ -181,7 +226,7 @@ export async function setCustomDownloadRoot(path: string | null): Promise<void> 
 }
 
 function rowToTorrent(row: TorrentRow): TorrentItem {
-  const hash = String(row.info_hash);
+  const hash = normalizeInfoHash(String(row.info_hash));
   const live = liveStats.get(hash);
   return {
     id: String(row.id),
@@ -209,32 +254,44 @@ export async function ensureSidecarRunning(): Promise<boolean> {
   const sdk = getAtervesSdk();
   if (!sdk.runtime.isTauri()) return false;
   if (sidecarStarted) return true;
+  if (sidecarStartPromise) return sidecarStartPromise;
 
-  try {
-    if (!unsubSidecar) {
-      unsubSidecar = sdk.sidecar.onEvent(PLUGIN_ID, SIDECAR_NAME, (ev) => {
-        if (ev.kind === "exit") {
-          sidecarStarted = false;
-          notifyTorrentUpdated();
-          return;
-        }
-        if (ev.kind === "stdout" && ev.line) {
-          void handleSidecarMessage(ev.line);
-        }
-      });
+  sidecarStartPromise = (async () => {
+    try {
+      if (!unsubSidecar) {
+        unsubSidecar = sdk.sidecar.onEvent(PLUGIN_ID, SIDECAR_NAME, (ev) => {
+          if (ev.kind === "exit") {
+            sidecarStarted = false;
+            notifyTorrentUpdated();
+            return;
+          }
+          if (ev.kind === "stderr" && ev.line) {
+            sidecarError = ev.line;
+            notifyTorrentUpdated();
+            return;
+          }
+          if (ev.kind === "stdout" && ev.line) {
+            void handleSidecarMessage(ev.line);
+          }
+        });
+      }
+      const defaultRoot = await getDefaultDownloadRoot();
+      await sdk.sidecar.start(PLUGIN_ID, SIDECAR_NAME, ["--output-dir", defaultRoot]);
+      sidecarStarted = true;
+      sidecarError = "";
+      notifyTorrentUpdated();
+      return true;
+    } catch (err) {
+      sidecarStarted = false;
+      sidecarError = err instanceof Error ? err.message : String(err);
+      notifyTorrentUpdated();
+      return false;
+    } finally {
+      sidecarStartPromise = null;
     }
-    const defaultRoot = await getDefaultDownloadRoot();
-    await sdk.sidecar.start(PLUGIN_ID, SIDECAR_NAME, ["--output-dir", defaultRoot]);
-    sidecarStarted = true;
-    sidecarError = "";
-    notifyTorrentUpdated();
-    return true;
-  } catch (err) {
-    sidecarStarted = false;
-    sidecarError = err instanceof Error ? err.message : String(err);
-    notifyTorrentUpdated();
-    return false;
-  }
+  })();
+
+  return sidecarStartPromise;
 }
 
 export async function stopSidecar(): Promise<void> {
@@ -267,10 +324,20 @@ async function handleSidecarMessage(rawLine: string): Promise<void> {
   } catch {
     return;
   }
+  if (msg.message) {
+    if (/failed|error/i.test(msg.message)) {
+      sidecarError = msg.message;
+      getAtervesSdk().notifications.error("Torrent engine error", msg.message, {
+        source: PLUGIN_ID,
+      });
+    } else if (/ready/i.test(msg.message)) {
+      sidecarError = "";
+    }
+  }
   if (msg.type === "status" && Array.isArray(msg.torrents)) {
     const db = getDb();
     for (const t of msg.torrents) {
-      const hash = t.infoHash.toLowerCase();
+      const hash = normalizeInfoHash(t.infoHash);
       liveStats.set(hash, {
         downBps: t.downBps ?? 0,
         upBps: t.upBps ?? 0,

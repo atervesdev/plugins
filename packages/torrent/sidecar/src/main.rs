@@ -9,7 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use librqbit::api::TorrentIdOrHash;
-use librqbit::{AddTorrent, AddTorrentOptions, ManagedTorrent, Session, TorrentStatsState};
+use librqbit::{
+    AddTorrent, AddTorrentOptions, ManagedTorrent, Session, SessionOptions, TorrentStatsState,
+};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, Mutex};
 
@@ -209,13 +211,24 @@ async fn main() {
 
     let session = match Session::new(default_output_dir.clone()).await {
         Ok(s) => s,
-        Err(err) => {
-            emit(&StatusEvent {
-                kind: "status",
-                torrents: Vec::new(),
-                message: Some(format!("Failed to initialize librqbit session: {err}")),
-            });
-            return;
+        Err(first_err) => {
+            let fallback_opts = SessionOptions {
+                disable_dht_persistence: true,
+                ..Default::default()
+            };
+            match Session::new_with_opts(default_output_dir.clone(), fallback_opts).await {
+                Ok(s) => s,
+                Err(err) => {
+                    emit(&StatusEvent {
+                        kind: "status",
+                        torrents: Vec::new(),
+                        message: Some(format!(
+                            "Failed to initialize librqbit session ({first_err}; fallback failed: {err})"
+                        )),
+                    });
+                    return;
+                }
+            }
         }
     };
 
@@ -268,22 +281,42 @@ async fn main() {
                         break;
                     }
                     Command::AddMagnet { uri, output_dir } => {
-                        if let Err(err) = add_source(&session, &sources, uri, false, output_dir).await {
-                            emit(&StatusEvent {
-                                kind: "status",
-                                torrents: snapshot_torrents(&session),
-                                message: Some(err),
-                            });
-                        }
+                        let sess = Arc::clone(&session);
+                        let srcs = Arc::clone(&sources);
+                        tokio::spawn(async move {
+                            if let Err(err) = add_source(&sess, &srcs, uri, false, output_dir).await {
+                                emit(&StatusEvent {
+                                    kind: "status",
+                                    torrents: snapshot_torrents(&sess),
+                                    message: Some(err),
+                                });
+                            } else {
+                                emit(&StatusEvent {
+                                    kind: "status",
+                                    torrents: snapshot_torrents(&sess),
+                                    message: None,
+                                });
+                            }
+                        });
                     }
                     Command::AddTorrentFile { path, output_dir } => {
-                        if let Err(err) = add_source(&session, &sources, path, true, output_dir).await {
-                            emit(&StatusEvent {
-                                kind: "status",
-                                torrents: snapshot_torrents(&session),
-                                message: Some(err),
-                            });
-                        }
+                        let sess = Arc::clone(&session);
+                        let srcs = Arc::clone(&sources);
+                        tokio::spawn(async move {
+                            if let Err(err) = add_source(&sess, &srcs, path, true, output_dir).await {
+                                emit(&StatusEvent {
+                                    kind: "status",
+                                    torrents: snapshot_torrents(&sess),
+                                    message: Some(err),
+                                });
+                            } else {
+                                emit(&StatusEvent {
+                                    kind: "status",
+                                    torrents: snapshot_torrents(&sess),
+                                    message: None,
+                                });
+                            }
+                        });
                     }
                     Command::Pause { info_hash } => {
                         if let Some(handle) = resolve_handle(&session, &info_hash) {
@@ -307,13 +340,23 @@ async fn main() {
                             } else {
                                 save_dir
                             };
-                            if let Err(err) = add_source(&session, &sources, src.uri_or_path, src.is_file, target_dir).await {
-                                emit(&StatusEvent {
-                                    kind: "status",
-                                    torrents: snapshot_torrents(&session),
-                                    message: Some(err),
-                                });
-                            }
+                            let sess = Arc::clone(&session);
+                            let srcs = Arc::clone(&sources);
+                            tokio::spawn(async move {
+                                if let Err(err) = add_source(&sess, &srcs, src.uri_or_path, src.is_file, target_dir).await {
+                                    emit(&StatusEvent {
+                                        kind: "status",
+                                        torrents: snapshot_torrents(&sess),
+                                        message: Some(err),
+                                    });
+                                } else {
+                                    emit(&StatusEvent {
+                                        kind: "status",
+                                        torrents: snapshot_torrents(&sess),
+                                        message: None,
+                                    });
+                                }
+                            });
                         }
                     }
                     Command::Remove { info_hash } => {

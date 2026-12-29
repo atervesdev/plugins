@@ -861,6 +861,8 @@ export interface AtervesHostSdk {
     mkdir: (relDir: string) => Promise<string>;
     move: (fromRel: string, toRel: string) => Promise<void>;
     pickCustomRoot: (title?: string) => Promise<string | null>;
+    open: (relPath?: string) => Promise<void>;
+    reveal: (relPath?: string) => Promise<void>;
   };
   createPluginDb: (pluginId: string) => {
     execute: (sql: string, params?: unknown[]) => Promise<PluginDbExecResult>;

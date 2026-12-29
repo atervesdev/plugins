@@ -18,6 +18,17 @@ export interface RssFeed {
   unreadCount: number;
 }
 
+export interface RssItemMetaField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface RssItemMeta {
+  categories: string[];
+  fields: RssItemMetaField[];
+}
+
 export interface RssItem {
   id: string;
   feedId: string;
@@ -30,6 +41,7 @@ export interface RssItem {
   contentHtml: string;
   enclosureUrl: string;
   magnetUrl: string;
+  meta: RssItemMeta;
   publishedAt: number;
   isRead: boolean;
   isStarred: boolean;
@@ -47,6 +59,7 @@ interface ParsedFeed {
     summary: string;
     contentHtml: string;
     enclosureUrl: string;
+    meta: RssItemMeta;
     publishedAt: number;
   }>;
 }
@@ -74,6 +87,7 @@ interface RssItemRow extends Record<string, unknown> {
   summary: string;
   content_html: string;
   enclosure_url: string;
+  meta_json?: string;
   published_at: number;
   is_read: number;
   is_starred: number;
@@ -132,6 +146,7 @@ async function ensureSchema(): Promise<void> {
           summary TEXT NOT NULL DEFAULT '',
           content_html TEXT NOT NULL DEFAULT '',
           enclosure_url TEXT NOT NULL DEFAULT '',
+          meta_json TEXT NOT NULL DEFAULT '{}',
           published_at INTEGER NOT NULL DEFAULT 0,
           is_read INTEGER NOT NULL DEFAULT 0,
           is_starred INTEGER NOT NULL DEFAULT 0,
@@ -139,6 +154,10 @@ async function ensureSchema(): Promise<void> {
           UNIQUE(feed_id, guid)
         )
       `);
+      // Idempotent migration for existing databases created before meta_json existed.
+      await db
+        .execute(`ALTER TABLE rss_items ADD COLUMN meta_json TEXT NOT NULL DEFAULT '{}'`)
+        .catch(() => undefined);
       await db.execute(
         `CREATE INDEX IF NOT EXISTS idx_rss_items_feed_pub ON rss_items(feed_id, published_at DESC)`
       );
@@ -175,6 +194,86 @@ function rowToFeed(row: RssFeedRow): RssFeed {
   };
 }
 
+function parseMetaJson(raw: string | undefined | null): RssItemMeta {
+  if (!raw || typeof raw !== "string") return { categories: [], fields: [] };
+  try {
+    const parsed = JSON.parse(raw) as Partial<RssItemMeta>;
+    const categories = Array.isArray(parsed?.categories)
+      ? parsed.categories.filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+      : [];
+    const fields = Array.isArray(parsed?.fields)
+      ? parsed.fields.filter(
+          (f): f is RssItemMetaField =>
+            Boolean(f) &&
+            typeof f.key === "string" &&
+            typeof f.label === "string" &&
+            typeof f.value === "string" &&
+            f.value.trim().length > 0
+        )
+      : [];
+    return { categories, fields };
+  } catch {
+    return { categories: [], fields: [] };
+  }
+}
+
+function humanizeTagName(localName: string): string {
+  const spaced = localName
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .trim();
+  if (!spaced) return localName;
+  return spaced.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+const SKIP_META_TAGS = new Set([
+  "content:encoded",
+  "dc:creator",
+  "dc:date",
+  "media:description",
+  "itunes:summary",
+]);
+
+function extractItemMeta(parent: Element): RssItemMeta {
+  const categories: string[] = [];
+  const seenCats = new Set<string>();
+  const fields: RssItemMetaField[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const child of Array.from(parent.children)) {
+    const local = (child.localName ?? child.tagName).toLowerCase();
+    const fullName = child.tagName.toLowerCase();
+
+    if (local === "category") {
+      const val = (child.textContent ?? child.getAttribute("term") ?? "").trim();
+      if (val && !seenCats.has(val.toLowerCase()) && categories.length < 16) {
+        seenCats.add(val.toLowerCase());
+        categories.push(val.slice(0, 80));
+      }
+      continue;
+    }
+
+    const isNamespaced = child.tagName.includes(":") || Boolean(child.prefix);
+    if (!isNamespaced) continue;
+    if (SKIP_META_TAGS.has(fullName)) continue;
+    if (child.children.length > 0) continue;
+    if (seenKeys.has(fullName)) continue;
+    if (fields.length >= 20) continue;
+
+    const val = (child.textContent ?? "").trim();
+    if (!val) continue;
+
+    seenKeys.add(fullName);
+    fields.push({
+      key: child.tagName,
+      label: humanizeTagName(child.localName || child.tagName.split(":")[1] || child.tagName),
+      value: val.slice(0, 200),
+    });
+  }
+
+  return { categories, fields };
+}
+
 function rowToItem(row: RssItemRow): RssItem {
   const url = String(row.url ?? "");
   const enclosureUrl = String(row.enclosure_url ?? "");
@@ -190,6 +289,7 @@ function rowToItem(row: RssItemRow): RssItem {
     contentHtml: String(row.content_html ?? ""),
     enclosureUrl,
     magnetUrl: detectMagnet(url, enclosureUrl),
+    meta: parseMetaJson(row.meta_json),
     publishedAt: Number(row.published_at ?? 0),
     isRead: Number(row.is_read ?? 0) === 1,
     isStarred: Number(row.is_starred ?? 0) === 1,
@@ -226,9 +326,13 @@ function stripTags(html: string): string {
 
 function firstText(parent: Element, selectors: string[]): string {
   for (const sel of selectors) {
-    const el = parent.querySelector(sel);
-    if (el && el.textContent && el.textContent.trim()) {
-      return el.textContent.trim();
+    try {
+      const el = parent.querySelector(sel);
+      if (el && el.textContent && el.textContent.trim()) {
+        return el.textContent.trim();
+      }
+    } catch {
+      // Ignore invalid selector errors in XML documents with unbound prefixes
     }
     // Handle namespaced tags like content:encoded or dc:creator via localName fallback
     if (sel.includes("\\:")) {
@@ -241,6 +345,22 @@ function firstText(parent: Element, selectors: string[]): string {
     }
   }
   return "";
+}
+
+function extractXmlContent(el: Element | null): string {
+  if (!el) return "";
+  if (el.children.length > 0) {
+    try {
+      const serializer = new XMLSerializer();
+      return Array.from(el.childNodes)
+        .map((node) => serializer.serializeToString(node))
+        .join("")
+        .trim();
+    } catch {
+      // fall through to textContent
+    }
+  }
+  return el.textContent?.trim() ?? "";
 }
 
 function parseXmlFeed(xmlText: string, baseUrl: string): ParsedFeed | null {
@@ -264,9 +384,19 @@ function parseXmlFeed(xmlText: string, baseUrl: string): ParsedFeed | null {
         firstText(item, ["guid"]) || itemLink || enclosureUrl || firstText(item, ["title"]);
       const contentHtml = firstText(item, [
         "content\\:encoded",
+        "content",
         "description",
+        "summary",
+        "media\\:description",
+        "itunes\\:summary",
       ]);
-      const rawSummary = firstText(item, ["description", "content\\:encoded"]);
+      const rawSummary = firstText(item, [
+        "description",
+        "summary",
+        "content\\:encoded",
+        "media\\:description",
+        "itunes\\:summary",
+      ]);
       const author = firstText(item, ["author", "dc\\:creator"]);
       const publishedAt =
         parseTimestamp(firstText(item, ["pubDate", "dc\\:date", "updated"])) ||
@@ -279,6 +409,7 @@ function parseXmlFeed(xmlText: string, baseUrl: string): ParsedFeed | null {
         summary: stripTags(rawSummary).slice(0, 280),
         contentHtml,
         enclosureUrl,
+        meta: extractItemMeta(item),
         publishedAt,
       };
     });
@@ -309,8 +440,8 @@ function parseXmlFeed(xmlText: string, baseUrl: string): ParsedFeed | null {
         firstText(entry, ["id"]) || itemLink || enclosureUrl || firstText(entry, ["title"]);
       const contentEl = entry.querySelector("content");
       const summaryEl = entry.querySelector("summary");
-      const contentHtml = contentEl?.textContent?.trim() || summaryEl?.textContent?.trim() || "";
-      const summary = stripTags(summaryEl?.textContent || contentHtml).slice(0, 280);
+      const contentHtml = extractXmlContent(contentEl) || extractXmlContent(summaryEl);
+      const summary = stripTags(extractXmlContent(summaryEl) || contentHtml).slice(0, 280);
       const author = firstText(entry, ["author > name", "author"]);
       const publishedAt =
         parseTimestamp(firstText(entry, ["published", "updated"])) ||
@@ -323,6 +454,7 @@ function parseXmlFeed(xmlText: string, baseUrl: string): ParsedFeed | null {
         summary,
         contentHtml,
         enclosureUrl,
+        meta: extractItemMeta(entry),
         publishedAt,
       };
     });
@@ -371,6 +503,7 @@ function parseJsonFeed(text: string, baseUrl: string): ParsedFeed | null {
         summary,
         contentHtml,
         enclosureUrl,
+        meta: { categories: [], fields: [] },
         publishedAt:
           parseTimestamp(it.date_published || it.date_modified) ||
           Math.floor(Date.now() / 1000),
@@ -492,11 +625,13 @@ async function upsertFeedItems(feedId: string, parsed: ParsedFeed): Promise<numb
 
   let inserted = 0;
   for (const item of parsed.items.slice(0, 200)) {
+    const metaJson = JSON.stringify(item.meta);
+    const hasMeta = item.meta.categories.length > 0 || item.meta.fields.length > 0;
     const res = await db.execute(
       `INSERT OR IGNORE INTO rss_items (
         id, feed_id, guid, title, url, author, summary, content_html,
-        enclosure_url, published_at, is_read, is_starred, created_at
-      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 0, 0, ?11)`,
+        enclosure_url, meta_json, published_at, is_read, is_starred, created_at
+      ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, 0, ?12)`,
       [
         generateId("rssitem"),
         feedId,
@@ -507,11 +642,37 @@ async function upsertFeedItems(feedId: string, parsed: ParsedFeed): Promise<numb
         item.summary,
         item.contentHtml,
         item.enclosureUrl,
+        metaJson,
         item.publishedAt,
         now,
       ]
     );
     inserted += res.rowsAffected;
+    if (res.rowsAffected === 0 && (item.contentHtml || item.summary || item.enclosureUrl || hasMeta)) {
+      await db.execute(
+        `UPDATE rss_items
+         SET content_html = CASE WHEN content_html = '' THEN ?1 ELSE content_html END,
+             summary = CASE WHEN summary = '' THEN ?2 ELSE summary END,
+             enclosure_url = CASE WHEN enclosure_url = '' THEN ?3 ELSE enclosure_url END,
+             meta_json = CASE WHEN meta_json = '' OR meta_json = '{}' THEN ?4 ELSE meta_json END
+         WHERE feed_id = ?5 AND guid = ?6
+           AND (
+             (content_html = '' AND ?1 != '')
+             OR (summary = '' AND ?2 != '')
+             OR (enclosure_url = '' AND ?3 != '')
+             OR ((meta_json = '' OR meta_json = '{}') AND ?7 = 1)
+           )`,
+        [
+          item.contentHtml,
+          item.summary,
+          item.enclosureUrl,
+          metaJson,
+          feedId,
+          item.guid,
+          hasMeta ? 1 : 0,
+        ]
+      );
+    }
   }
   return inserted;
 }

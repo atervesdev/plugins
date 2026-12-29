@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCheck,
@@ -45,6 +45,16 @@ function formatShortDate(unixSec: number): string {
   }
 }
 
+function isImageUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    return /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function RssPane() {
   const sdk = getAtervesSdk();
   const { Button, Input, Modal, Badge, SectionLabel, SegmentedButton } = sdk.ui;
@@ -54,8 +64,14 @@ export function RssPane() {
   const [filterMode, setFilterMode] = useState<FilterMode>("unread");
   const [selectedFeedId, setSelectedFeedId] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<RssItem | null>(null);
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+
+  // Keep articles read during the current Unread view visible until view switch/refresh.
+  const pinnedReadItemsRef = useRef<Map<string, RssItem>>(new Map());
+  const filterModeRef = useRef<FilterMode>(filterMode);
+  filterModeRef.current = filterMode;
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [newUrl, setNewUrl] = useState("");
@@ -72,7 +88,23 @@ export function RssPane() {
       mode: filterMode,
       feedId: selectedFeedId ?? undefined,
     }).catch(() => []);
-    setItems(list);
+    if (filterMode === "unread" && pinnedReadItemsRef.current.size > 0) {
+      const present = new Set(list.map((i) => i.id));
+      const merged = [...list];
+      for (const pinned of pinnedReadItemsRef.current.values()) {
+        if (!present.has(pinned.id)) {
+          merged.push(pinned);
+        }
+      }
+      merged.sort((a, b) => b.publishedAt - a.publishedAt || b.createdAt - a.createdAt);
+      setItems(merged);
+    } else {
+      setItems(list);
+    }
+  }, [filterMode, selectedFeedId]);
+
+  useEffect(() => {
+    pinnedReadItemsRef.current.clear();
   }, [filterMode, selectedFeedId]);
 
   useEffect(() => {
@@ -98,6 +130,14 @@ export function RssPane() {
       unsubOpen();
     };
   }, [loadFeeds, loadItems, sdk.events]);
+
+  useEffect(() => {
+    if (!selectedItemId) return;
+    const match = items.find((i) => i.id === selectedItemId);
+    if (match) {
+      setSelectedItem(match);
+    }
+  }, [items, selectedItemId]);
 
   const totalUnread = useMemo(
     () => feeds.reduce((sum, f) => sum + f.unreadCount, 0),
@@ -127,10 +167,11 @@ export function RssPane() {
     );
   }, [items, query]);
 
-  const activeItem = useMemo(
-    () => items.find((i) => i.id === selectedItemId) ?? null,
-    [items, selectedItemId]
-  );
+  const activeItem = useMemo(() => {
+    if (!selectedItemId) return null;
+    if (selectedItem && selectedItem.id === selectedItemId) return selectedItem;
+    return items.find((i) => i.id === selectedItemId) ?? null;
+  }, [items, selectedItem, selectedItemId]);
 
   const activeFeed = useMemo(
     () => feeds.find((f) => f.id === selectedFeedId) ?? null,
@@ -145,10 +186,42 @@ export function RssPane() {
   const torrentActive = sdk.runtime.isPluginEnabled("aterves.torrent");
 
   const handleSelectItem = (item: RssItem) => {
+    const updated: RssItem = item.isRead ? item : { ...item, isRead: true };
     setSelectedItemId(item.id);
+    setSelectedItem(updated);
     if (!item.isRead) {
+      if (filterModeRef.current === "unread") {
+        pinnedReadItemsRef.current.set(item.id, updated);
+      }
+      setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
       void setItemRead(item.id, true);
     }
+  };
+
+  const handleToggleItemRead = (item: RssItem) => {
+    const nextRead = !item.isRead;
+    const updated: RssItem = { ...item, isRead: nextRead };
+    setSelectedItem(updated);
+    if (filterModeRef.current === "unread") {
+      if (nextRead) {
+        pinnedReadItemsRef.current.set(item.id, updated);
+      } else {
+        pinnedReadItemsRef.current.delete(item.id);
+      }
+    }
+    setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
+    void setItemRead(item.id, nextRead);
+  };
+
+  const handleToggleItemStar = (item: RssItem) => {
+    const nextStarred = !item.isStarred;
+    const updated: RssItem = { ...item, isStarred: nextStarred };
+    setSelectedItem(updated);
+    if (pinnedReadItemsRef.current.has(item.id)) {
+      pinnedReadItemsRef.current.set(item.id, updated);
+    }
+    setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
+    void setItemStarred(item.id, nextStarred);
   };
 
   const handleAddFeed = async () => {
@@ -175,6 +248,7 @@ export function RssPane() {
 
   const handleRefreshAll = async () => {
     if (refreshing) return;
+    pinnedReadItemsRef.current.clear();
     setRefreshing(true);
     try {
       const res = await refreshAllFeeds();
@@ -369,7 +443,8 @@ export function RssPane() {
                           </span>
                         )}
                         <button
-                          className="hidden p-0.5 text-[var(--ink-secondary)] hover:text-red-400 group-hover:inline-flex"
+                          type="button"
+                          className="hidden border-0 bg-transparent p-0.5 text-[var(--ink-secondary)] hover:text-red-400 group-hover:inline-flex"
                           title="Unsubscribe"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -387,13 +462,25 @@ export function RssPane() {
           )}
         </div>
 
-        <div className="flex items-center gap-1 border-t border-[var(--rule)] p-2">
-          <Button variant="outline" size="xs" className="flex-1" onClick={() => void handleImportOpml()}>
-            <Upload className="mr-1 h-3 w-3" />
-            Import OPML
+        <div className="flex items-center gap-1.5 border-t border-[var(--rule)] p-2">
+          <Button
+            variant="outline"
+            size="xs"
+            title="Import OPML subscriptions"
+            className="flex-1 justify-center whitespace-nowrap"
+            onClick={() => void handleImportOpml()}
+          >
+            <Upload className="mr-1 h-3 w-3 shrink-0" />
+            Import
           </Button>
-          <Button variant="outline" size="xs" className="flex-1" onClick={() => void handleExportOpml()}>
-            <Download className="mr-1 h-3 w-3" />
+          <Button
+            variant="outline"
+            size="xs"
+            title="Export OPML subscriptions"
+            className="flex-1 justify-center whitespace-nowrap"
+            onClick={() => void handleExportOpml()}
+          >
+            <Download className="mr-1 h-3 w-3 shrink-0" />
             Export
           </Button>
         </div>
@@ -433,7 +520,7 @@ export function RssPane() {
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-[var(--rule)]">
+        <div className="flex-1 overflow-y-auto">
           {filteredItems.length === 0 ? (
             <div className="px-4 py-10 text-center text-xs text-[var(--ink-secondary)]">
               No articles match this view.
@@ -446,7 +533,7 @@ export function RssPane() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectItem(item)}
-                  className={`flex w-full flex-col gap-1 px-3 py-2.5 text-left transition-colors ${
+                  className={`flex w-full flex-col gap-1 border-0 border-b border-solid border-[var(--rule)] bg-transparent px-3 py-2.5 text-left transition-colors ${
                     isSelected
                       ? "bg-[var(--accent)]/12"
                       : "hover:bg-[var(--bg-surface)]"
@@ -483,7 +570,7 @@ export function RssPane() {
       {/* Right: Reader Pane */}
       <main className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)]">
         {!activeItem ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-xs text-[var(--ink-secondary)]">
+          <div className="flex w-full flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-xs text-[var(--ink-secondary)]">
             <Rss className="h-8 w-8 opacity-30" />
             <span>Select an article to read</span>
           </div>
@@ -499,12 +586,21 @@ export function RssPane() {
                 <h1 className="mt-0.5 text-base font-semibold leading-snug text-[var(--ink-primary)]">
                   {activeItem.title}
                 </h1>
+                {activeItem.meta.categories.length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {activeItem.meta.categories.map((cat) => (
+                      <Badge key={cat} tone="neutral" mono>
+                        {cat}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <Button
                   variant={activeItem.isStarred ? "accent" : "outline"}
                   size="xs"
-                  onClick={() => void setItemStarred(activeItem.id, !activeItem.isStarred)}
+                  onClick={() => handleToggleItemStar(activeItem)}
                 >
                   <Star className={`mr-1 h-3 w-3 ${activeItem.isStarred ? "fill-current" : ""}`} />
                   {activeItem.isStarred ? "Starred" : "Star"}
@@ -512,7 +608,7 @@ export function RssPane() {
                 <Button
                   variant="outline"
                   size="xs"
-                  onClick={() => void setItemRead(activeItem.id, !activeItem.isRead)}
+                  onClick={() => handleToggleItemRead(activeItem)}
                 >
                   {activeItem.isRead ? "Mark Unread" : "Mark Read"}
                 </Button>
@@ -540,10 +636,70 @@ export function RssPane() {
             </header>
 
             <article className="flex-1 overflow-y-auto px-6 py-5">
-              <div
-                className="aterves-rss-body mx-auto max-w-3xl text-sm leading-relaxed text-[var(--ink-primary)]"
-                dangerouslySetInnerHTML={{ __html: sanitizedBody || "<p>No content available.</p>" }}
-              />
+              <div className="mx-auto max-w-3xl space-y-4">
+                {activeItem.meta.fields.length > 0 && (
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 rounded border border-[var(--rule)] bg-[var(--bg-surface)] px-4 py-3 sm:grid-cols-3">
+                    {activeItem.meta.fields.map((field) => (
+                      <div key={field.key} className="min-w-0">
+                        <dt className="truncate font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]" title={field.key}>
+                          {field.label}
+                        </dt>
+                        <dd className="mt-0.5 break-words font-mono text-xs text-[var(--ink-primary)]">
+                          {field.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {activeItem.enclosureUrl && isImageUrl(activeItem.enclosureUrl) && !sanitizedBody.includes(activeItem.enclosureUrl) && (
+                  <img
+                    src={activeItem.enclosureUrl}
+                    alt={activeItem.title}
+                    className="max-h-96 rounded border border-[var(--rule)] object-contain"
+                  />
+                )}
+                {sanitizedBody ? (
+                  <div
+                    className="aterves-rss-body text-sm leading-relaxed text-[var(--ink-primary)]"
+                    dangerouslySetInnerHTML={{ __html: sanitizedBody }}
+                  />
+                ) : (
+                  <div className="flex flex-col items-start gap-3 rounded border border-[var(--rule)] bg-[var(--bg-surface)] p-5 text-xs text-[var(--ink-secondary)]">
+                    <p>This feed entry did not include article body text.</p>
+                    {activeItem.magnetUrl && torrentActive ? (
+                      <Button
+                        variant="accent"
+                        size="xs"
+                        onClick={() => sendMagnetToTorrent(activeItem.magnetUrl)}
+                      >
+                        <Magnet className="mr-1 h-3 w-3" />
+                        Send to Torrent
+                      </Button>
+                    ) : activeItem.url && !activeItem.url.toLowerCase().startsWith("magnet:") ? (
+                      <Button
+                        variant="primary"
+                        size="xs"
+                        onClick={() => openExternal(activeItem.url)}
+                      >
+                        <ExternalLink className="mr-1 h-3 w-3" />
+                        Open original article
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+                {activeItem.enclosureUrl && !isImageUrl(activeItem.enclosureUrl) && !activeItem.enclosureUrl.toLowerCase().startsWith("magnet:") && (
+                  <div className="border-t border-[var(--rule)] pt-3 text-xs text-[var(--ink-secondary)]">
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => openExternal(activeItem.enclosureUrl)}
+                    >
+                      <ExternalLink className="mr-1 h-3 w-3" />
+                      Open attachment
+                    </Button>
+                  </div>
+                )}
+              </div>
             </article>
           </>
         )}
